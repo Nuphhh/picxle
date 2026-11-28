@@ -2,8 +2,9 @@
 // screen (components/PicxleGame.tsx) and the home page (app/page.tsx).
 //
 // Everything here is purely visual: no game logic, no data fetching.
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ThemeMode } from "@/src/adapters/browser/theme";
+import { drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
 
 // ── Pixel art from text ─────────────────────────────────────────────────────
 // Each string is one row of the picture; "#" is a filled pixel, anything else
@@ -169,5 +170,43 @@ export function Logo({ size, shadow, style }: { size: string | number; shadow: n
     }}>
       PICXLE
     </span>
+  );
+}
+
+// ── Pixelated pictures (home page demo) ─────────────────────────────────────
+// The same two steps the game uses: download the image once and draw it onto a
+// square "master" canvas, then draw that master at any blockiness you like.
+// Doing the download once means six thumbnails cost one network request.
+
+/** Loads `src` and returns its square master canvas (null until loaded). */
+export function useMasterImage(src: string): HTMLCanvasElement | null {
+  const [master, setMaster] = useState<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    let cancelled = false; // ignore a late load if the page has moved on
+    const img = new Image();
+    img.onload = () => { if (!cancelled) setMaster(prepareMaster(img, "")); }; // "" = crop to a square
+    img.src = src;
+    return () => { cancelled = true; };
+  }, [src]);
+  return master;
+}
+
+/** Draws `master` as a res×res grid of blocks, `size` CSS px square. */
+export function PixelImage({ master, res, size, label }: {
+  master: HTMLCanvasElement | null;
+  res: number;
+  size: number;
+  label?: string; // describe it for screen readers; omit if decorative
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (master && ref.current) drawPixelated(ref.current, master, res);
+  }, [master, res]);
+  return (
+    // The canvas has twice as many real pixels as CSS pixels so the full-res
+    // thumbnail stays crisp on phone screens (which pack 2–3 pixels per CSS px).
+    <canvas ref={ref} width={size * 2} height={size * 2}
+      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
+      style={{ width: size, height: size, display: "block", imageRendering: "pixelated", background: "var(--ink2)" }} />
   );
 }

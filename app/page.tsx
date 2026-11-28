@@ -4,9 +4,20 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { track, getPlatform } from "@/src/adapters/browser/analytics";
 import DailyReminder from "@/components/DailyReminder";
-import { getThemeMode, nextThemeMode, applyThemeMode, themeGlyph, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
+import { getThemeMode, nextThemeMode, applyThemeMode, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
+import { Hearts, Logo, PixelImage, ThemeIcon, useMasterImage } from "@/components/cabinet";
+import { MAX_GUESSES, RES_STEPS, FULL_RES } from "@/src/domain/rules";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.penrose.picxle";
+
+// The demo picture. It MUST be a puzzle that has already been played: showing
+// today's image here, especially the sharp thumbnails, would give away the
+// answer. The scarlet macaw ran on 2026-11-16 and is CC0 (see /credits).
+const DEMO_SRC = "/puzzles/scarlet-macaw.jpg";
+
+// Thumbnail sharpness: the first four guess steps, then the full picture.
+// Taken from the game's own rules so the demo always matches the real thing.
+const THUMB_STEPS = [...RES_STEPS.slice(0, 4), FULL_RES];
 
 // Theme colours are CSS custom properties (globals.css) driven by data-theme
 // on <html>. Every value here is a var() reference, so the markup is
@@ -19,9 +30,13 @@ const C = {
   amber:    "var(--blue)",
   green:    "var(--green)",
   line:     "var(--line)",
+  shadow:   "var(--shadow)",
 };
 
-const STEPS = ["8px", "12px", "19px", "29px", "✓"];
+// "Sat 28 Nov". The puzzle changes at midnight UTC, so the date is the UTC
+// date too: it always names the puzzle you'd get by tapping Play.
+const formatDay = (d: Date) =>
+  d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export default function LandingPage() {
   // The pre-paint script in the root layout already applied the correct theme.
@@ -40,6 +55,14 @@ export default function LandingPage() {
   const [isWeb, setIsWeb] = useState(false);
   useEffect(() => setIsWeb(getPlatform() === "web"), []);
 
+  // Filled in after mount, not during render: this page is pre-built once on
+  // the server, so a date computed then would be the BUILD date, and would
+  // also disagree with the browser's (a React "hydration mismatch").
+  const [today, setToday] = useState("");
+  useEffect(() => setToday(formatDay(new Date())), []);
+
+  const master = useMasterImage(DEMO_SRC);
+
   const cycleTheme = () => {
     const next = nextThemeMode(themeMode);
     applyThemeMode(next);
@@ -52,202 +75,154 @@ export default function LandingPage() {
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      justifyContent: "center",
-      padding: "60px 24px 52px",
+      padding: "16px 20px 36px",
       fontFamily: "var(--font-body), sans-serif",
       color: C.cream,
-      position: "relative",
     }}>
       <style>{`
-        @keyframes slideDown {
-          from { opacity: 0; transform: translateY(-14px) }
-          to   { opacity: 1; transform: translateY(0) }
-        }
         @keyframes fadeUp {
           from { opacity: 0; transform: translateY(10px) }
           to   { opacity: 1; transform: translateY(0) }
         }
-        .lp-theme-btn {
-          transition: border-color .15s ease, color .15s ease;
-        }
-        .lp-theme-btn:hover {
-          border-color: ${C.creamDim} !important;
-          color: ${C.cream} !important;
-        }
+        .lp-in { animation: fadeUp .35s ease both; }
+        @media (prefers-reduced-motion: reduce) { .lp-in { animation: none; } }
       `}</style>
 
-      {/* Theme toggle — tucked top-right, out of the content flow */}
-      <button
-        onClick={cycleTheme}
-        title={`Theme: ${themeLabel(themeMode)} — tap to change`}
-        aria-label={`Theme: ${themeLabel(themeMode)}. Tap to change.`}
-        className="lp-theme-btn"
-        style={{
-          position: "absolute", top: 20, right: 20,
-          background: "transparent",
-          border: `1px solid ${C.line}`,
-          borderRadius: 20, padding: "4px 10px",
-          fontSize: 14, cursor: "pointer",
-          color: C.creamDim, lineHeight: 1,
-        }}
-      >
-        {themeGlyph(themeMode)}
-      </button>
+      {/* One fixed-width column, so every block lines up on the same edges. */}
+      <div style={{ width: "100%", maxWidth: 320, display: "flex", flexDirection: "column", alignItems: "center" }}>
 
-      {/* Logo */}
-      <h1 style={{
-        fontFamily: "var(--font-display), monospace",
-        fontWeight: 800,
-        fontSize: "clamp(52px, 14vw, 96px)",
-        margin: "0 0 10px",
-        lineHeight: 1,
-        color: C.cream,
-        animation: "slideDown .4s ease both",
-      }}>
-        PIC<span style={{ color: C.amber }}>X</span>LE
-      </h1>
+        {/* Top row: today's date and the theme button */}
+        <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          {/* minWidth reserves the space before the date arrives, so nothing jumps */}
+          <span style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: C.creamDim, minWidth: 90 }}>
+            {today}
+          </span>
+          <button
+            onClick={cycleTheme}
+            className="px-icon-btn"
+            title={`Theme: ${themeLabel(themeMode)} — tap to change`}
+            aria-label={`Theme: ${themeLabel(themeMode)}. Tap to change.`}
+          >
+            <ThemeIcon mode={themeMode} />
+          </button>
+        </div>
 
-      {/* Tagline */}
-      <p style={{
-        fontSize: "clamp(11px, 3vw, 13px)",
-        letterSpacing: "2px",
-        color: C.creamDim,
-        margin: "0 0 52px",
-        textAlign: "center",
-        animation: "fadeUp .38s .07s ease both",
-      }}>
-        GUESS THE IMAGE · IT SHARPENS AS YOU MISS
-      </p>
+        {/* Logo */}
+        <h1 className="lp-in" style={{ margin: "14px 0 0", lineHeight: 1 }}>
+          <Logo size={58} shadow={5} />
+        </h1>
 
-      {/* Pixel steps — each box represents one resolution step.
-          Progressively lighter opacity left→right, last box is green (win). */}
-      <div style={{ display: "flex", gap: 5, marginBottom: 52, alignItems: "center" }}>
-        {STEPS.map((label, i) => {
-          const isWin = i === 4;
-          return (
-            <div
-              key={i}
-              style={{
-                width: 46, height: 46,
-                borderRadius: 8,
-                background: isWin
-                  ? `rgba(var(--green-rgb), .1)`
-                  : `rgba(var(--cream-rgb), ${0.03 + i * 0.038})`,
-                border: isWin
-                  ? `1px solid rgba(var(--green-rgb), .33)`
-                  : `1px solid ${C.line}`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: isWin ? 17 : 9,
-                color: isWin ? C.green : C.creamDim,
-                letterSpacing: "0.5px",
-                fontWeight: isWin ? 700 : 400,
-                animation: `fadeUp .35s ${0.14 + i * 0.06}s ease both`,
-              }}
-            >
-              {label}
+        <p className="lp-in" style={{ fontSize: 17, color: C.cream, margin: "14px 0 0", textAlign: "center", animationDelay: ".05s" }}>
+          Name the picture before it&apos;s sharp
+        </p>
+
+        {/* The demo: the macaw at the first, blockiest step. Decorative (the
+            sentence above says what the game is), so screen readers skip it. */}
+        <div className="lp-in" style={{
+          marginTop: 22,
+          border: `6px solid ${C.line}`,
+          boxShadow: `10px 10px 0 ${C.shadow}`,
+          animationDelay: ".1s",
+        }}>
+          <PixelImage master={master} res={RES_STEPS[0]} size={184} />
+        </div>
+
+        <Hearts left={MAX_GUESSES} total={MAX_GUESSES} label={`${MAX_GUESSES} guesses`} style={{ marginTop: 26 }} />
+
+        {/* How it plays out: the same picture after each miss. */}
+        <div className="lp-in" style={{ display: "flex", gap: 8, marginTop: 20, animationDelay: ".15s" }}
+          role="img" aria-label="The picture gets sharper after each wrong guess">
+          {THUMB_STEPS.map((res, i) => (
+            <div key={res} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 7 }}>
+              <div style={{ border: `3px solid ${C.line}`, boxShadow: `3px 3px 0 ${C.shadow}` }}>
+                <PixelImage master={master} res={res} size={48} />
+              </div>
+              <span aria-hidden="true" style={{ fontFamily: "var(--font-display), monospace", fontSize: 12, color: C.creamDim }}>
+                {i + 1}
+              </span>
             </div>
-          );
-        })}
+          ))}
+        </div>
+
+        {/* CTA */}
+        <Link href="/play" className="pxbtn px-accent lp-in" onClick={() => track("play_clicked")} style={{
+          display: "block",
+          textAlign: "center",
+          marginTop: 24,
+          padding: "15px 0",
+          fontFamily: "var(--font-display), monospace",
+          fontWeight: 700,
+          fontSize: 18,
+          textDecoration: "none",
+          width: "100%",
+          animationDelay: ".2s",
+        }}>
+          Play today&apos;s puzzle
+        </Link>
+
+        {/* Google Play — secondary to the CTA above: the point of the page is still
+            to get people playing, and the app is the same game. Web only. */}
+        {isWeb && (
+          <a
+            href={PLAY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pxbtn px-panel-btn"
+            onClick={() => track("play_store_clicked", { from: "landing" })}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 9,
+              marginTop: 18,
+              padding: "11px 0",
+              fontFamily: "var(--font-display), monospace",
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: "none",
+              width: "100%",
+            }}
+          >
+            {/* Play's four-way triangle, drawn inline so there's no external asset
+                and no misuse of the official badge artwork. */}
+            <svg width="15" height="16" viewBox="0 0 24 26" aria-hidden="true" focusable="false">
+              <path d="M1.6.7 14.3 13 1.6 25.3A2.4 2.4 0 0 1 .8 23.5V2.5C.8 1.8 1.1 1.1 1.6.7Z" fill="var(--blue)" />
+              <path d="M18.9 8.6 15.9 11.6 3.6 0 18.9 8.6Z" fill="var(--green)" />
+              <path d="M18.9 17.4 3.6 26l12.3-11.6 3 3Z" fill="var(--coral, #dc5050)" />
+              <path d="M22.9 11.4c1 .6 1 2 0 2.6l-3.4 1.9-3.3-3.3 3.3-3.3 3.4 2.1Z" fill="var(--creamDim)" />
+            </svg>
+            Get it on Google Play
+          </a>
+        )}
+
+        {/* Daily reminder — renders only inside the installed app (native plugin
+            present); invisible on the website and on builds before the plugin. */}
+        <DailyReminder />
+
+        {/* Footer links — required reachable pages (credits for image licences,
+            privacy for the store listing). Kept quiet so they don't compete. */}
+        <nav style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: 14,
+          marginTop: 30,
+          fontSize: 13,
+        }}>
+          <Link href="/credits" style={{ color: C.creamDim, textDecoration: "none" }}>Credits</Link>
+          <span aria-hidden="true" style={{ color: C.creamDim }}>·</span>
+          <Link href="/privacy" style={{ color: C.creamDim, textDecoration: "none" }}>Privacy</Link>
+          <span aria-hidden="true" style={{ color: C.creamDim }}>·</span>
+          <a href="https://play.google.com/store/apps/details?id=com.penrose.picxle"
+             target="_blank" rel="noopener noreferrer"
+             onClick={() => track("rate_clicked")}
+             style={{ color: C.creamDim, textDecoration: "none" }}>Rate</a>
+          <span aria-hidden="true" style={{ color: C.creamDim }}>·</span>
+          <a href="mailto:picxlebypenrose@gmail.com?subject=Picxle%20feedback"
+             onClick={() => track("feedback_clicked")}
+             style={{ color: C.creamDim, textDecoration: "none" }}>Feedback</a>
+        </nav>
       </div>
-
-      {/* Description — short enough to read in one glance */}
-      <p style={{
-        fontSize: 13,
-        color: C.creamDim,
-        maxWidth: 264,
-        textAlign: "center",
-        lineHeight: 1.85,
-        margin: "0 0 44px",
-        animation: "fadeUp .35s .46s ease both",
-      }}>
-        One image. Five guesses.<br />
-        Each miss sharpens the picture one step closer to the answer.
-      </p>
-
-      {/* CTA */}
-      <Link href="/play" className="pxbtn px-accent" onClick={() => track("play_clicked")} style={{
-        display: "block",
-        textAlign: "center",
-        padding: "17px 0",
-        fontFamily: "var(--font-display), monospace",
-        fontWeight: 800,
-        fontSize: 18,
-        textDecoration: "none",
-        width: "100%",
-        maxWidth: 300,
-        animation: "fadeUp .35s .54s ease both",
-      }}>
-        Play today&apos;s puzzle
-      </Link>
-
-      {/* Google Play — secondary to the CTA above: the point of the page is still
-          to get people playing, and the app is the same game. Web only. */}
-      {isWeb && (
-        <a
-          href={PLAY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="pxbtn px-panel-btn"
-          onClick={() => track("play_store_clicked", { from: "landing" })}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 9,
-            marginTop: 18,
-            padding: "13px 0",
-            fontFamily: "var(--font-display), monospace",
-            fontWeight: 700,
-            fontSize: 14,
-            textDecoration: "none",
-            width: "100%",
-            maxWidth: 300,
-            animation: "fadeUp .35s .58s ease both",
-          }}
-        >
-          {/* Play's four-way triangle, drawn inline so there's no external asset
-              and no misuse of the official badge artwork. */}
-          <svg width="15" height="16" viewBox="0 0 24 26" aria-hidden="true" focusable="false">
-            <path d="M1.6.7 14.3 13 1.6 25.3A2.4 2.4 0 0 1 .8 23.5V2.5C.8 1.8 1.1 1.1 1.6.7Z" fill="var(--blue)" />
-            <path d="M18.9 8.6 15.9 11.6 3.6 0 18.9 8.6Z" fill="var(--green)" />
-            <path d="M18.9 17.4 3.6 26l12.3-11.6 3 3Z" fill="var(--coral, #dc5050)" />
-            <path d="M22.9 11.4c1 .6 1 2 0 2.6l-3.4 1.9-3.3-3.3 3.3-3.3 3.4 2.1Z" fill="var(--creamDim)" />
-          </svg>
-          Get it on Google Play
-        </a>
-      )}
-
-      {/* Daily reminder — renders only inside the installed app (native plugin
-          present); invisible on the website and on builds before the plugin. */}
-      <DailyReminder />
-
-      {/* Footer links — required reachable pages (credits for image licences,
-          privacy for the store listing). Kept quiet so they don't compete. */}
-      <nav style={{
-        display: "flex",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        gap: 14,
-        marginTop: 36,
-        maxWidth: 300,
-        fontSize: 12,
-        letterSpacing: "0.5px",
-        animation: "fadeUp .35s .62s ease both",
-      }}>
-        <Link href="/credits" style={{ color: C.creamDim, textDecoration: "none" }}>Credits</Link>
-        <span style={{ color: C.line }}>·</span>
-        <Link href="/privacy" style={{ color: C.creamDim, textDecoration: "none" }}>Privacy</Link>
-        <span style={{ color: C.line }}>·</span>
-        <a href="https://play.google.com/store/apps/details?id=com.penrose.picxle"
-           target="_blank" rel="noopener noreferrer"
-           onClick={() => track("rate_clicked")}
-           style={{ color: C.creamDim, textDecoration: "none" }}>Rate</a>
-        <span style={{ color: C.line }}>·</span>
-        <a href="mailto:picxlebypenrose@gmail.com?subject=Picxle%20feedback"
-           onClick={() => track("feedback_clicked")}
-           style={{ color: C.creamDim, textDecoration: "none" }}>Feedback</a>
-      </nav>
-
     </div>
   );
 }
