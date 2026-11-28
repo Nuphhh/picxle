@@ -1128,8 +1128,9 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 flex: 1,
                 minWidth: 0, // lets the box shrink instead of pushing GUESS off the edge
                 background: C.ink2,
-                // The thick bright border IS the focus indicator here, which is
-                // why the browser outline below can be switched off.
+                // The border brightens on focus, and the shared focus ring from
+                // globals.css (input:focus-visible) draws around it too. In light
+                // mode navy → cobalt alone is too subtle to rely on.
                 border: `3px solid ${inputFocused ? C.active : C.line}`,
                 borderRadius: 0,
                 padding: "var(--px-input-py) 12px",
@@ -1139,7 +1140,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 // text box smaller than 16px when you tap it, and the zoomed
                 // page then slides left/right under your thumb.
                 fontSize: 16,
-                outline: "none",
                 opacity: isSubmitting ? 0.6 : 1,
                 transition: "border-color .15s ease",
               }}

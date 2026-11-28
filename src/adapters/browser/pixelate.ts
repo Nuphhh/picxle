@@ -76,9 +76,9 @@ export function drawImageError(target: HTMLCanvasElement): void {
   if (!ctx) return;
   // Canvas needs concrete colours, so resolve the theme vars at draw time.
   const cs = getComputedStyle(document.documentElement);
-  ctx.fillStyle = cs.getPropertyValue("--ink2").trim() || "#ede8de";
+  ctx.fillStyle = cs.getPropertyValue("--ink2").trim() || "#ffffff"; // fallbacks = the light theme tokens
   ctx.fillRect(0, 0, target.width, target.height);
-  ctx.fillStyle = cs.getPropertyValue("--creamDim").trim() || "#7a6548";
+  ctx.fillStyle = cs.getPropertyValue("--creamDim").trim() || "#4b5596";
   ctx.font = "13px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
