@@ -29,7 +29,7 @@ import {
   type Tone,
 } from "@/src/domain/game";
 import { normaliseGuess } from "@/src/domain/guess";
-import { MAX_GUESSES } from "@/src/domain/rules";
+import { FULL_RES, MAX_GUESSES } from "@/src/domain/rules";
 import { SCORES, difficultyOf, type PlayerStats, type PuzzleDistribution } from "@/src/domain/stats";
 import { buildShareText } from "@/src/domain/share";
 import { suggestAnswers } from "@/src/domain/suggestions";
@@ -37,7 +37,12 @@ import { formatCountdown, msUntilNextPuzzle, utcDay } from "@/src/domain/dates";
 import type { PuzzleSummary } from "@/src/domain/puzzle";
 import { drawImageError, drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
 import { getThemeMode, nextThemeMode, applyThemeMode, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
-import { CloseButton, Hearts, Logo, PixelArt, ThemeIcon, ICON_CLOSE, ICON_ENLARGE, ICON_HELP, ICON_PERSON } from "@/components/cabinet";
+import { playReveal, playRetune, revealDuration } from "@/src/adapters/browser/pixel-motion";
+import { haptic, hapticsEnabled, hapticsSupported, setHapticsEnabled, setSoundEnabled, soundEnabled } from "@/src/adapters/browser/feel";
+import { playSound } from "@/src/adapters/browser/sound";
+import { CloseButton, Hearts, Logo, PixelArt, PixelSwitch, ThemeIcon, ICON_CLOSE, ICON_ENLARGE, ICON_HELP, ICON_PERSON } from "@/components/cabinet";
+import { PixelBurst, useCountUp } from "@/components/motion";
+import { useReducedMotion } from "@/components/useReducedMotion";
 
 // Colours are CSS custom properties (defined in globals.css) driven by the
 // data-theme attribute on <html>. Because every value below is a var()
@@ -167,8 +172,24 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
   const [yesterdayGuesses, setYesterdayGuesses] = useState(0);
 
   // Design state
-  const [flashing, setFlashing] = useState(false);   // canvas sharpen flash
   const [inputFocused, setInputFocused] = useState(false);
+  // The moment the end-of-game reveal lands: drives the win burst, the green
+  // row flash and the loss tint. Cleared again 800ms later.
+  const [landing, setLanding] = useState<"won" | "lost" | null>(null);
+  // Set on a fresh finish so the stats card can count the streak up from its
+  // old value and say "NEW BEST". null = just show the numbers.
+  const [streakAnim, setStreakAnim] = useState<{ from: number; newBest: boolean } | null>(null);
+  // The two "feel" settings (see src/adapters/browser/feel.ts). Read from
+  // localStorage after the page loads, like the theme.
+  const [vibrateOn, setVibrateOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
+  const [canVibrate, setCanVibrate] = useState(false);
+  useEffect(() => {
+    setVibrateOn(hapticsEnabled());
+    setSoundOn(soundEnabled());
+    setCanVibrate(hapticsSupported());
+  }, []);
+  const reducedMotion = useReducedMotion();
   const [barsActive, setBarsActive] = useState(false); // stats bar animation trigger
 
   // useRef<T>(null) gives a box whose .current is T | null — React fills the
@@ -178,10 +199,22 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
   const modalCanvasRef = useRef<HTMLCanvasElement>(null);
   const alreadyFinishedOnMount = useRef(false);
   const pendingTodayRef = useRef<PuzzleSummary | null>(null);
-  // Tracks which guess row indices have already played their entrance animation
-  const animatedRowIndices = useRef(new Set<number>());
-  // Tracks previous res value to detect sharpening moments
+  // How many guess rows were already filled when this puzzle was opened. Rows
+  // below this number came from a saved game, so they don't animate: only a
+  // row the player has just filled in shakes, pops or stamps.
+  const rowsAtLoadRef = useRef(0);
+  // The resolution last drawn on the canvas, so the drawing effect knows
+  // whether this is a step up (animate it) or a fresh load (just draw).
   const prevResRef = useRef<number | null>(null);
+  // When the end-of-game reveal will have finished (a Date.now() time). The
+  // results card waits until then so it doesn't cover the moment.
+  const revealUntilRef = useRef(0);
+  const openStatsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(openStatsTimer.current), []);
+  // This player's stats from BEFORE they finished this puzzle, to count the
+  // streak up from. Tagged with the puzzle id so a late reply for a different
+  // puzzle is ignored.
+  const statsBeforeRef = useRef<{ puzzleId: string; stats: PlayerStats } | null>(null);
 
   const guessesMade = guesses.length;
   const revealed = isRevealed(progress);
@@ -190,8 +223,22 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
   const isYesterdaysPuzzle = !!puzzle && puzzle.date !== utcDay(deps.clock.now());
 
   // Fetch this player's streak/stats for the results and profile screens.
-  const loadPlayerStats = () => {
-    api.playerStats(deps.playerId()).then(setPlayerStreak).catch(() => {});
+  // `justFinished` = the puzzle with this id was completed a moment ago, so
+  // set up the streak count-up by comparing with the stats from before.
+  const loadPlayerStats = (justFinished?: string) => {
+    api.playerStats(deps.playerId())
+      .then((now) => {
+        setPlayerStreak(now);
+        if (!justFinished) return;
+        const before = statsBeforeRef.current?.puzzleId === justFinished ? statsBeforeRef.current.stats : null;
+        setStreakAnim({
+          // Without the "before" numbers, a streak that just went up came from one less.
+          from: before ? before.current : Math.max(0, now.current - 1),
+          // Not on the very first game ever: beating a best of 0 isn't news.
+          newBest: !!before && before.played > 0 && now.max > before.max,
+        });
+      })
+      .catch(() => {});
   };
 
   // "No thanks" is the only thing (besides finishing) that stops us offering
@@ -209,9 +256,16 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     setPuzzle(data);
     api.puzzleStats(data.id).then(setStats).catch(() => {});
     const saved = store.load(data.id);
+    rowsAtLoadRef.current = saved?.guesses.length ?? 0;
     if (saved) {
       setProgress(saved);
       if (isRevealed(saved)) alreadyFinishedOnMount.current = true;
+    }
+    // Still to play: note the streak as it stands, to count up from later.
+    if (!saved || !isRevealed(saved)) {
+      api.playerStats(deps.playerId())
+        .then((stats) => { statsBeforeRef.current = { puzzleId: data.id, stats }; })
+        .catch(() => {});
     }
   };
 
@@ -222,8 +276,12 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     setImageCredit(null);
     setStats(null);
     setPlayerStreak(null);
-    animatedRowIndices.current.clear();
+    setLanding(null);
+    setStreakAnim(null);
+    rowsAtLoadRef.current = 0;
     prevResRef.current = null;
+    revealUntilRef.current = 0;
+    clearTimeout(openStatsTimer.current); // don't pop up the old puzzle's results
     alreadyFinishedOnMount.current = false;
   };
 
@@ -316,7 +374,16 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     const fetchDistribution = () => {
       const openOnComplete = !alreadyFinishedOnMount.current;
       api.puzzleStats(puzzle.id)
-        .then((data) => { setStats(data); if (openOnComplete) setStatsOpen(true); })
+        .then((data) => {
+          setStats(data);
+          if (!openOnComplete) return;
+          // Let the reveal finish first (it's under 0.7s, and 0 with reduced
+          // motion). The game itself is already over and saved; this only
+          // decides when the card slides in.
+          const wait = Math.max(0, revealUntilRef.current - Date.now());
+          clearTimeout(openStatsTimer.current);
+          openStatsTimer.current = setTimeout(() => setStatsOpen(true), wait);
+        })
         .catch(() => {});
     };
     if (!store.isRecorded(puzzle.id)) {
@@ -326,7 +393,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         .then(() => {
           store.markRecorded(puzzle.id);
           fetchDistribution();
-          loadPlayerStats();
+          loadPlayerStats(puzzle.id);
         })
         .catch(() => {});
     } else {
@@ -362,28 +429,43 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     };
   }, [puzzle]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const draw = useCallback(() => {
+  // ── Draw the picture ──
+  // Runs whenever the resolution changes (or the image finishes loading) and
+  // picks one of three ways to get there:
+  //   1. first draw, or reduced motion  → draw it instantly
+  //   2. a miss: one step sharper        → the "re-tune" (playRetune)
+  //   3. the game just ended             → race to full (playReveal)
+  // Reloading a finished puzzle is case 1: there's no "previous" resolution
+  // yet, so it just shows the full picture with nothing replayed.
+  // Returning the animation's cancel function means: if `res` changes again
+  // mid-animation (fast tapping), React stops the old one before starting the
+  // new one, so two animations never fight over the canvas.
+  useEffect(() => {
     const cv = canvasRef.current;
     const src = srcRef.current;
-    if (!cv || !src) return;
-    drawPixelated(cv, src, res);
-  }, [res]);
-
-  useEffect(() => { draw(); }, [draw, status, imgReady]);
-
-  // Flash the canvas when the image sharpens to a new resolution —
-  // a brief bright overlay fades out to reveal the crisper image.
-  // This makes the core game mechanic feel like a real reveal moment.
-  useEffect(() => {
-    if (!imgReady) return;
-    if (prevResRef.current !== null && prevResRef.current !== res) {
-      setFlashing(true);
-      const t = setTimeout(() => setFlashing(false), 420);
-      prevResRef.current = res;
-      return () => clearTimeout(t);
-    }
+    if (!cv || !src) return; // image not loaded yet; we'll be back when it is
+    const from = prevResRef.current;
     prevResRef.current = res;
-  }, [res, imgReady]);
+    if (from === null || from === res || reducedMotion) {
+      drawPixelated(cv, src, res);
+      return;
+    }
+    if (res === FULL_RES) {
+      // The race, plus most of the burst (the card covers its faded tail).
+      revealUntilRef.current = Date.now() + revealDuration(from) + 450;
+      const ended = status === "won" ? "won" : "lost";
+      return playReveal(cv, src, from, () => setLanding(ended));
+    }
+    deps.feel?.("sharpen");
+    return playRetune(cv, src, from, res);
+  }, [res, imgReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The burst, row flash and tint are done by 800ms; remove them from the page.
+  useEffect(() => {
+    if (!landing) return;
+    const t = setTimeout(() => setLanding(null), 800);
+    return () => clearTimeout(t);
+  }, [landing]);
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -405,14 +487,22 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     document.body.style.background = C.ink;
   }, []);
 
-  // Trigger bar animation after stats modal has opened and rendered
+  // Trigger bar animation after a stats card (results or profile) has opened
+  // and rendered: the bars start at 0 width, then grow to their real width.
   useEffect(() => {
-    if (statsOpen) {
+    if (statsOpen || profileOpen) {
       setBarsActive(false);
       const t = setTimeout(() => setBarsActive(true), 80);
       return () => clearTimeout(t);
     }
+  }, [statsOpen, profileOpen]);
+
+  // The streak count-up and "NEW BEST" play once, the first time the results
+  // card opens after finishing. Closing the card ends them for good.
+  useEffect(() => {
+    if (!statsOpen) setStreakAnim(null);
   }, [statsOpen]);
+  const streakShown = useCountUp(playerStreak?.current ?? 0, statsOpen && streakAnim ? streakAnim.from : null);
 
   // "NEXT PICXLE IN 04:12:09" — ticks every second once the game is over.
   useEffect(() => {
@@ -529,9 +619,10 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
   // Tidy up the listener if the game unmounts mid-watch.
   useEffect(() => () => stopKeyboardWatch.current?.(), []);
 
+  // "Not in the answer list": shake the guess box (a wrong GUESS shakes its row instead).
   const shakeBriefly = () => {
     setShake(true);
-    setTimeout(() => setShake(false), 380);
+    setTimeout(() => setShake(false), 300);
   };
 
   const submit = async () => {
@@ -543,6 +634,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       shakeBriefly();
       return;
     }
+    deps.feel?.("submit"); // a light tap the moment the guess goes in
     setIsSubmitting(true);
     const result = await api.submitGuess(puzzle.id, deps.playerId(), { guess: g });
     setIsSubmitting(false);
@@ -557,13 +649,15 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     track("guess_submitted", { guess_number: next.guesses.length, correct, guess: g });
     setInput("");
     setSuggestions([]);
-    if (next.status === "playing") shakeBriefly(); // wrong, with guesses left
+    // The new row shakes on its own (see the guess rows below); this is the buzz/sound.
+    deps.feel?.(next.status === "won" ? "win" : next.status === "lost" ? "loss" : "miss");
   };
 
   // Skips go through the server too: they use up a guess, and the server has
   // to count them or it would think a player who skipped hasn't finished.
   const skip = async () => {
     if (status !== "playing" || !puzzle || isSubmitting) return;
+    deps.feel?.("skip");
     setIsSubmitting(true);
     const result = await api.submitGuess(puzzle.id, deps.playerId(), { skip: true });
     setIsSubmitting(false);
@@ -572,6 +666,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
     const next = addGuess(progress, SKIP_ROW);
     setProgress(next);
     track("guess_skipped", { guess_number: next.guesses.length });
+    if (next.status === "lost") deps.feel?.("loss");
   };
 
   const shareGrid = async () => {
@@ -666,11 +761,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           0%   { transform: scale(.86) translateY(6px); opacity: 0 }
           65%  { transform: scale(1.04) translateY(-2px); opacity: 1 }
           100% { transform: scale(1) translateY(0); opacity: 1 }
-        }
-        @keyframes flashFade {
-          0%   { opacity: .8 }
-          40%  { opacity: .5 }
-          100% { opacity: 0 }
         }
         @keyframes modalIn {
           from { transform: scale(0.95) translateY(10px); opacity: 0 }
@@ -837,12 +927,21 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                     {[
                       { label: "PLAYED", value: playerStreak.played },
                       { label: "WIN %",  value: `${playerStreak.winPct}%` },
-                      { label: "STREAK", value: playerStreak.current },
+                      { label: "STREAK", value: streakShown }, // counts up after a finish
                       { label: "BEST",   value: playerStreak.max },
                     ].map(({ label, value }) => (
-                      <div key={label} style={STAT_BOX}>
+                      <div key={label} style={{ ...STAT_BOX, position: "relative" }}>
                         <div style={STAT_VALUE}>{value}</div>
                         <div style={STAT_LABEL}>{label}</div>
+                        {/* Pops in once the streak has finished counting up. */}
+                        {label === "BEST" && streakAnim?.newBest && (
+                          <span className="px-new-best" style={{
+                            ...TAG_STYLE, fontSize: 9, padding: "3px 4px", whiteSpace: "nowrap",
+                            background: C.accent, color: C.onAccent, border: `2px solid ${C.line}`,
+                            position: "absolute", top: -12, right: -6, pointerEvents: "none",
+                            animationDelay: reducedMotion ? "0s" : "600ms",
+                          }}>NEW BEST</span>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -874,7 +973,8 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                             alignItems: "center",
                             justifyContent: "flex-end",
                             paddingRight: 7,
-                            transition: `width .5s cubic-bezier(0.22,1,0.36,1) ${n * 40}ms`,
+                            // steps(6): the bar fills in 6 chunky jumps, like a pixel meter.
+                            transition: `width .5s steps(6) ${n * 40}ms`,
                           }}>
                             {count > 0 && barsActive && <span style={{ fontSize: 10, fontWeight: 700, color: isMe ? C.onAccent : "#fff" }}>{pct}%</span>}
                           </div>
@@ -969,10 +1069,10 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                           <div style={{ flex: 1, background: C.ink, height: 22, overflow: "hidden" }}>
                             <div style={{
                               height: "100%",
-                              width: count > 0 ? `${Math.max(barPct, 8)}%` : "4%",
+                              width: barsActive ? (count > 0 ? `${Math.max(barPct, 8)}%` : "4%") : "0%",
                               background: n === 6 ? C.coral : C.blue,
                               display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 7,
-                              transition: "width .5s ease",
+                              transition: `width .5s steps(6) ${n * 40}ms`,
                             }}>
                               {count > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: "#fff" }}>{pct}%</span>}
                             </div>
@@ -985,6 +1085,31 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
               ) : (
                 <p style={{ textAlign: "center", color: C.creamDim, fontSize: 13 }}>Loading…</p>
               )}
+
+              {/* Device settings, saved on this phone/browser (see feel.ts for why). */}
+              <p style={{ ...MODAL_LABEL, margin: "22px 0 10px" }}>SETTINGS</p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {canVibrate && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                    <span style={{ fontSize: 14, color: C.cream }}>Vibration</span>
+                    <PixelSwitch on={vibrateOn} label="Vibration" onClick={() => {
+                      const on = !vibrateOn;
+                      setHapticsEnabled(on);
+                      setVibrateOn(on);
+                      if (on) void haptic("light"); // a little buzz says "it works"
+                    }} />
+                  </div>
+                )}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <span style={{ fontSize: 14, color: C.cream }}>Sound</span>
+                  <PixelSwitch on={soundOn} label="Sound" onClick={() => {
+                    const on = !soundOn;
+                    setSoundEnabled(on); // turning it on also wakes the sound engine (this is a tap)
+                    setSoundOn(on);
+                    if (on) playSound("submit");
+                  }} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1001,7 +1126,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           background: C.ink2,
           border: `6px solid ${C.line}`,
           boxShadow: `10px 10px 0 ${C.shadow}`,
-          animation: shake ? "shk .38s ease" : "none",
           cursor: imgReady ? "zoom-in" : "default",
         }}
       >
@@ -1018,16 +1142,10 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           {!imgReady ? "LOADING" : revealed ? "FULL" : `${res}x${res}`}
         </div>
 
-        {/* Flash overlay — fades in and out when image sharpens to next resolution */}
-        {flashing && (
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "var(--flash)",
-            animation: "flashFade .42s ease forwards",
-            pointerEvents: "none",
-          }} />
-        )}
+        {/* The end-of-game moment, once the picture lands at full resolution.
+            Both are overlays (absolute, pointer-events: none): nothing moves. */}
+        {landing === "won" && <PixelBurst />}
+        {landing === "lost" && <div className="px-loss-tint" aria-hidden="true" />}
 
         {/* Enlarge button. Tapping anywhere on the image does the same thing,
             but a visible button tells touch users it's possible (there's no
@@ -1063,7 +1181,12 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         const label = status === "won" ? "SOLVED"
           : status === "lost" ? "OUT OF GUESSES"
           : `${left} ${left === 1 ? "guess" : "guesses"} left`;
-        return <Hearts left={left} total={MAX_GUESSES} label={label} style={{ marginTop: "calc(var(--px-meter-mt) + 10px)" }} />;
+        // The heart just used up by a miss or skip breaks apart. Hearts empty
+        // from the right, so that's the one at index `left`.
+        const latest = guesses[guessesMade - 1];
+        const justMissed = !!latest && !latest.correct && guessesMade > rowsAtLoadRef.current && !reducedMotion;
+        return <Hearts left={left} total={MAX_GUESSES} label={label} breakIndex={justMissed ? left : null}
+          style={{ marginTop: "calc(var(--px-meter-mt) + 10px)" }} />;
       })()}
 
       {/* ── Guess rows ── */}
@@ -1075,13 +1198,21 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           const isNextRow = status === "playing" && !g && i === guessesMade;
           const borderColor = g?.correct ? C.green : isNextRow ? C.active : C.line;
 
-          // Only play entrance animation once per row (tracked in a ref Set)
-          const isNewRow = g && !animatedRowIndices.current.has(i);
-          if (isNewRow) animatedRowIndices.current.add(i);
+          // The row the player JUST filled in (not one restored from a saved
+          // game). It keeps its animation until the next guess, so re-renders
+          // in between can't cut it short or replay it.
+          const isFresh = !!g && i === guessesMade - 1 && i >= rowsAtLoadRef.current;
+          // A miss shakes its own row. Skipping isn't a mistake, so a skip
+          // pops in quietly, as does a hit.
+          const rowAnimation = !g || !isFresh ? "none"
+            : g.correct || g.skipped ? "pop .32s cubic-bezier(0.175,0.885,0.32,1.275) both"
+            : "shk 300ms ease";
 
           return (
             <div
               key={i}
+              // The win flash is drawn by this class in globals.css.
+              className={isFresh && g?.correct && landing === "won" ? "px-row-flash" : undefined}
               style={{
                 display: "flex", alignItems: "center", gap: 10,
                 padding: "var(--px-row-py) 10px",
@@ -1089,18 +1220,19 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 border: `3px solid ${borderColor}`,
                 fontFamily: "var(--font-display), monospace",
                 opacity: g || isNextRow ? 1 : 0.55,
-                animation: isNewRow ? "pop .32s cubic-bezier(0.175,0.885,0.32,1.275) both" : "none",
+                animation: rowAnimation,
               }}
             >
               <span style={{ color: C.creamDim, fontSize: 13, width: 12 }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: g?.skipped ? C.creamDim : C.cream, display: "flex", alignItems: "center", minHeight: 18 }}>
                 {g ? (g.skipped ? "skipped" : g.text) : isNextRow ? <span className="px-cursor" aria-hidden="true" /> : null}
               </span>
+              {/* px-stamp: the new row's tag thumps down like a rubber stamp. */}
               {g && (g.correct
                 ? <span style={{ ...TAG_STYLE, background: C.green, color: C.onGreen }}>HIT</span>
                 : g.skipped
-                ? <span style={{ ...TAG_STYLE, background: C.ink, color: C.creamDim }}>SKIP</span>
-                : <span style={TAG_STYLE}>MISS</span>)}
+                ? <span className={isFresh ? "px-stamp" : undefined} style={{ ...TAG_STYLE, background: C.ink, color: C.creamDim }}>SKIP</span>
+                : <span className={isFresh ? "px-stamp" : undefined} style={TAG_STYLE}>MISS</span>)}
             </div>
           );
         })}
@@ -1111,7 +1243,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--px-input-gap)", width: 316 }}>
           {/* Text box and GUESS button side by side. alignItems "stretch" makes
               the button exactly as tall as the box without hard-coding a height. */}
-          <div style={{ position: "relative", display: "flex", alignItems: "stretch", gap: 8 }}>
+          <div style={{ position: "relative", display: "flex", alignItems: "stretch", gap: 8, animation: shake ? "shk 300ms ease" : "none" }}>
             <input
               ref={inputRef}
               // Labels the keyboard's return key "go" — a second way to guess

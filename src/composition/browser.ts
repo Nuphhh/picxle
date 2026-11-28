@@ -7,6 +7,7 @@ import { localProgressStore } from "@/src/adapters/browser/local-progress-store"
 import { playerId } from "@/src/adapters/browser/player-id";
 import { maybeRequestReview, recordWin } from "@/src/adapters/browser/review";
 import { shareText } from "@/src/adapters/browser/share";
+import { feel } from "@/src/adapters/browser/feel";
 
 export const browserGameDeps: GameDeps = {
   api: httpGameApi(process.env.NEXT_PUBLIC_API_BASE ?? ""),
@@ -20,4 +21,5 @@ export const browserGameDeps: GameDeps = {
     // after the reveal settles, maybe ask for a Play review (gated inside)
     setTimeout(() => void maybeRequestReview(), 2500);
   },
+  feel,
 };

@@ -285,6 +285,68 @@ input:focus-visible,
   outline-offset: 3px;
 }
 
+/* ── Game moments ─────────────────────────────────────────────────────────
+   Short effects for misses, wins and losses (see components/motion.tsx and
+   PicxleGame.tsx). Rules they all follow:
+   - Only `transform` and `opacity` move, so nothing around them shifts.
+   - steps(n) timing: instead of gliding smoothly, the animation jumps between
+     n fixed frames. That's what makes it read as pixel art, like a sprite.
+   - Effect layers have pointer-events: none, so taps go straight through. */
+
+/* "MISS" / "SKIP" tag lands like a rubber stamp: big and tilted, then flat.
+   `backwards` holds the first frame during any delay, so it never blinks in
+   at full size first. */
+@keyframes stamp {
+  from { transform: scale(1.6) rotate(-8deg); opacity: 0; }
+  to   { transform: scale(1) rotate(0); opacity: 1; }
+}
+.px-stamp { display: inline-block; animation: stamp 140ms var(--ease-pop) backwards; }
+
+/* The winning row flashes green twice. steps(1) means each keyframe snaps
+   on with no fade between: on, off, on, off. Drawn on ::after (a layer the
+   browser adds inside the row) so the row's own colours don't change. */
+@keyframes rowFlash {
+  0%, 50%  { opacity: .7; }
+  25%, 75%, 100% { opacity: 0; }
+}
+.px-row-flash { position: relative; }
+.px-row-flash::after {
+  content: ""; position: absolute; inset: -3px; pointer-events: none;
+  background: var(--green);
+  animation: rowFlash 480ms steps(1) both;
+}
+
+/* One square of the win burst. Each square is given its own direction in
+   --dx/--dy (set inline), so one keyframe sends 14 squares 14 ways. */
+@keyframes burst {
+  from { transform: translate(0, 0) scale(1); opacity: 1; }
+  70%  { opacity: 1; }
+  to   { transform: translate(var(--dx), var(--dy)) scale(.5); opacity: 0; }
+}
+.px-burst-bit { position: absolute; left: 50%; top: 50%; pointer-events: none; animation: burst 600ms steps(12) both; }
+
+/* A broken heart's 4 pixels: drift apart, fall, fade. */
+@keyframes shard {
+  from { transform: translate(0, 0); opacity: 1; }
+  to   { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.px-shard { position: absolute; pointer-events: none; animation: shard 400ms steps(6) both; }
+
+/* Loss: the frame flashes coral, stepped, then clears. */
+@keyframes tint {
+  0%   { opacity: 0; }
+  20%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+.px-loss-tint { position: absolute; inset: -6px; pointer-events: none; border: 6px solid var(--coral); background: rgba(var(--coral-rgb), .28); animation: tint 520ms steps(5) both; }
+
+/* "NEW BEST" tag on the stats card. */
+@keyframes popIn {
+  from { transform: scale(0) rotate(-6deg); opacity: 0; }
+  to   { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+.px-new-best { animation: popIn 220ms var(--ease-pop) backwards; }
+
 /* ── Reduced motion ───────────────────────────────────────────────────────
    For players who've turned on "Reduce motion" (or "Remove animations") in
    their device settings. Movement on screen can cause dizziness or nausea for

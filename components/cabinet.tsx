@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ThemeMode } from "@/src/adapters/browser/theme";
 import { drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
+import { HeartShards } from "@/components/motion";
 
 // ── Pixel art from text ─────────────────────────────────────────────────────
 // Each string is one row of the picture; "#" is a filled pixel, anything else
@@ -164,19 +165,29 @@ export function PixelHeart({ filled, size = 18 }: { filled: boolean; size?: numb
 
 /** A row of `total` hearts, the first `left` of them full, plus a label.
  *  Screen readers get one sentence ("3 of 5 guesses left") instead of five
- *  separate pictures. */
-export function Hearts({ left, total, label, size = 18, style }: {
+ *  separate pictures.
+ *  `breakIndex`: the heart that was JUST used up. It breaks into falling
+ *  pixels (HeartShards) on top of the empty heart. Leave it out for no effect,
+ *  e.g. when the page loads a game that was already part-played. */
+export function Hearts({ left, total, label, size = 18, style, breakIndex = null }: {
   left: number;
   total: number;
   label: string;       // visible text, e.g. "3 guesses left"
   size?: number;
   style?: CSSProperties;
+  breakIndex?: number | null;
 }) {
   return (
     <div role="img" aria-label={`${left} of ${total} guesses left`}
       style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, ...style }}>
       <div style={{ display: "flex", gap: 5 }}>
-        {Array.from({ length: total }, (_, i) => <PixelHeart key={i} filled={i < left} size={size} />)}
+        {Array.from({ length: total }, (_, i) => (
+          // position: relative gives the shards a box to sit in, exactly over this heart.
+          <span key={i} style={{ position: "relative", display: "block" }}>
+            <PixelHeart filled={i < left} size={size} />
+            {i === breakIndex && <HeartShards size={size} />}
+          </span>
+        ))}
       </div>
       <span aria-hidden="true" style={{ fontFamily: "var(--font-display), monospace", fontSize: 13, color: "var(--cream)" }}>
         {label}

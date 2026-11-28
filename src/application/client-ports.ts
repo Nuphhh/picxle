@@ -62,6 +62,13 @@ export type ShareOutcome = "shared" | "copied" | "cancelled";
 
 export type TrackFn = (event: string, props?: Record<string, unknown>) => void;
 
+/**
+ * A moment in the game worth FEELING: a buzz on the phone, maybe a sound.
+ * The screen only says what happened; the adapter decides what that feels
+ * like and checks the player's haptics/sound settings.
+ */
+export type FeelCue = "submit" | "miss" | "skip" | "sharpen" | "win" | "loss";
+
 /** Everything PicxleGame needs, in one bundle. */
 export interface GameDeps {
   api: GameApi;
@@ -73,4 +80,6 @@ export interface GameDeps {
   share: (text: string) => Promise<ShareOutcome>;
   /** Called once when a game is won (counts wins, may ask for an app review). */
   onWin: () => void;
+  /** Haptics and sound. Optional: leave it out (as tests do) and the game is silent. */
+  feel?: (cue: FeelCue) => void;
 }
