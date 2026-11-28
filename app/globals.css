@@ -20,7 +20,7 @@
   --cream: #0b1466;     /* main text (deep navy) */
   --creamDim: #4b5596;  /* muted text */
   --coral: #d62f4c;     /* wrong guess / errors */
-  --green: #16a34a;     /* correct guess */
+  --green: #0f7a36;     /* correct guess (5.4:1 on panels, 4.6:1 on the background) */
   --blue: #2233c4;      /* cobalt brand colour */
   --line: #0b1466;      /* borders, image frame */
 
@@ -36,9 +36,10 @@
   --tag-bg: #0b1466;      /* "Hard", "Miss" tags */
   --tag-fg: #ffd23f;
   --link: #2233c4;        /* text links (7.4:1 on the background) */
+  --on-green: #ffffff;    /* text sitting on --green ("HIT" tag) */
 
   /* Same colours as above, split into R, G, B so rgba() can add transparency */
-  --green-rgb: 22, 163, 74;
+  --green-rgb: 15, 122, 54;
   --coral-rgb: 214, 47, 76;
   --blue-rgb: 34, 51, 196;
   --cream-rgb: 11, 20, 102;
@@ -69,6 +70,7 @@
   --tag-bg: #ffd23f;
   --tag-fg: #0a0f3d;
   --link: #ffd23f;        /* text links: cobalt is too dark to read on navy */
+  --on-green: #0a0f3d;
 
   --green-rgb: 70, 196, 106;
   --coral-rgb: 255, 90, 110;
@@ -86,7 +88,7 @@
   --px-pad-top: 28px;
   --px-pad-bottom: 40px;
   --px-canvas: 300px;
-  --px-logo: 30px;
+  --px-logo: 24px;  /* fits between the header buttons; see the header grid in PicxleGame */
   --px-head-mb: 18px;
   --px-tagline: block;
   --px-meter-mt: 16px;
@@ -112,7 +114,7 @@
     --px-canvas: clamp(165px, calc(100svh - 476px), 300px); /* svh = SMALL (stable) viewport.
         Must NOT use dvh here: dvh changes as the mobile URL bar slides in/out while you scroll,
         which makes the image visibly resize ("pop-in") on tall phones like the S22 Ultra. */
-    --px-logo: 26px;
+    --px-logo: 22px;
     --px-head-mb: 10px;
     --px-tagline: none;
     --px-meter-mt: 10px;

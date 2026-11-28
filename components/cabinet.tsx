@@ -223,10 +223,11 @@ export function useMasterImage(src: string): HTMLCanvasElement | null {
 }
 
 /** Draws `master` as a res×res grid of blocks, `size` CSS px square. */
-export function PixelImage({ master, res, size, label }: {
+export function PixelImage({ master, res, size, displaySize, label }: {
   master: HTMLCanvasElement | null;
   res: number;
-  size: number;
+  size: number;          // the largest it's shown at; sets the canvas resolution
+  displaySize?: string;  // optional CSS size to show it at instead, e.g. "var(--lp-demo)"
   label?: string; // describe it for screen readers; omit if decorative
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -238,6 +239,6 @@ export function PixelImage({ master, res, size, label }: {
     // thumbnail stays crisp on phone screens (which pack 2–3 pixels per CSS px).
     <canvas ref={ref} width={size * 2} height={size * 2}
       role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
-      style={{ width: size, height: size, display: "block", imageRendering: "pixelated", background: "var(--ink2)" }} />
+      style={{ width: displaySize ?? size, height: displaySize ?? size, display: "block", imageRendering: "pixelated", background: "var(--ink2)" }} />
   );
 }

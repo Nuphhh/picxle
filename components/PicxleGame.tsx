@@ -60,6 +60,7 @@ const C = {
   shadow:     "var(--shadow)",
   accent:     "var(--accent)",
   onAccent:   "var(--on-accent)",
+  onGreen:    "var(--on-green)",
   heart:      "var(--heart)",
   heartEmpty: "var(--heart-empty)",
   logo:       "var(--logo)",
@@ -710,12 +711,16 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       `}</style>
 
       {/* ── Header ── */}
-      {/* A three-column grid: buttons | logo | button. The two outer columns
-          are "1fr" (equal shares of the leftover space), so the logo always
-          sits dead centre even though there are two buttons on the left and
-          one on the right. */}
+      {/* A three-column grid: buttons | logo | button. Both outer columns are
+          a FIXED 96px (two 44px buttons + an 8px gap), even though the right
+          one only holds one button, so the middle column is centred exactly
+          and the logo centred inside it lines up with the image below.
+          (They used to be "1fr", but 1fr can't shrink below its content: the
+          two left buttons forced the left column wider than the right one,
+          which pushed the logo ~10px right of centre.) The logo size in
+          globals.css (--px-logo) is chosen to fit the middle column. */}
       <div style={{ marginBottom: "var(--px-head-mb)", width: "min(316px, 100%)" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0, 1fr) 96px", alignItems: "center", gap: 8 }}>
           <div style={{ display: "flex", gap: 8 }}>
             <button
               className="px-icon-btn"
@@ -733,7 +738,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             </button>
           </div>
 
-          <h1 style={{ margin: 0, lineHeight: 1 }}>
+          <h1 style={{ margin: 0, lineHeight: 1, justifySelf: "center", whiteSpace: "nowrap" }}>
             <Link href="/" aria-label="Back to Picxle home" style={{ textDecoration: "none", display: "inline-block" }}>
               <Logo size="var(--px-logo)" shadow={3} />
             </Link>
@@ -941,7 +946,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       { label: "PLAYED",       value: playerStreak.played },
                       { label: "WIN %",        value: `${playerStreak.winPct}%` },
                       { label: "STREAK",       value: playerStreak.current },
-                      { label: "BEST STREAK",  value: playerStreak.max },
+                      { label: "BEST",         value: playerStreak.max }, // same label as the stats pop-up; "BEST STREAK" wrapped onto two lines
                     ].map(({ label, value }) => (
                       <div key={label} style={STAT_BOX}>
                         <div style={STAT_VALUE}>{value}</div>
@@ -1093,7 +1098,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 {g ? (g.skipped ? "skipped" : g.text) : isNextRow ? <span className="px-cursor" aria-hidden="true" /> : null}
               </span>
               {g && (g.correct
-                ? <span style={{ ...TAG_STYLE, background: C.green, color: C.onAccent }}>HIT</span>
+                ? <span style={{ ...TAG_STYLE, background: C.green, color: C.onGreen }}>HIT</span>
                 : g.skipped
                 ? <span style={{ ...TAG_STYLE, background: C.ink, color: C.creamDim }}>SKIP</span>
                 : <span style={TAG_STYLE}>MISS</span>)}

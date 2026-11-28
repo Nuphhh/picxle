@@ -75,7 +75,7 @@ export default function LandingPage() {
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      padding: "16px 20px 36px",
+      padding: "16px 20px var(--lp-pad-bottom)",
       fontFamily: "var(--font-body), sans-serif",
       color: C.cream,
     }}>
@@ -86,6 +86,25 @@ export default function LandingPage() {
         }
         .lp-in { animation: fadeUp .35s ease both; }
         @media (prefers-reduced-motion: reduce) { .lp-in { animation: none; } }
+
+        /* Sizes and gaps that shrink on short screens. Inline styles can't hold
+           a media query, so the elements below read these variables instead of
+           fixed numbers, and the @media block swaps in smaller values. */
+        .page-root {
+          --lp-logo: 58px; --lp-demo: 184px; --lp-pad-bottom: 36px;
+          --lp-gap-s: 14px; --lp-gap-m: 22px; --lp-gap-l: 26px; --lp-nav-mt: 30px; --lp-cta-py: 15px;
+        }
+        /* Phones around 640px tall (e.g. 360×640) scrolled ~110px before. */
+        @media (max-height: 700px) {
+          .page-root {
+            --lp-logo: 44px; --lp-demo: 128px; --lp-pad-bottom: 20px;
+            --lp-gap-s: 10px; --lp-gap-m: 15px; --lp-gap-l: 17px; --lp-nav-mt: 20px; --lp-cta-py: 12px;
+          }
+        }
+        /* Very small phones (320×568). */
+        @media (max-height: 600px) {
+          .page-root { --lp-logo: 38px; --lp-demo: 104px; --lp-gap-m: 12px; --lp-gap-l: 13px; --lp-nav-mt: 14px; }
+        }
       `}</style>
 
       {/* One fixed-width column, so every block lines up on the same edges. */}
@@ -108,29 +127,29 @@ export default function LandingPage() {
         </div>
 
         {/* Logo */}
-        <h1 className="lp-in" style={{ margin: "14px 0 0", lineHeight: 1 }}>
-          <Logo size={58} shadow={5} />
+        <h1 className="lp-in" style={{ margin: "var(--lp-gap-s) 0 0", lineHeight: 1 }}>
+          <Logo size="var(--lp-logo)" shadow={5} />
         </h1>
 
-        <p className="lp-in" style={{ fontSize: 17, color: C.cream, margin: "14px 0 0", textAlign: "center", animationDelay: ".05s" }}>
+        <p className="lp-in" style={{ fontSize: 17, color: C.cream, margin: "var(--lp-gap-s) 0 0", textAlign: "center", animationDelay: ".05s" }}>
           Name the picture before it&apos;s sharp
         </p>
 
         {/* The demo: the macaw at the first, blockiest step. Decorative (the
             sentence above says what the game is), so screen readers skip it. */}
         <div className="lp-in" style={{
-          marginTop: 22,
+          marginTop: "var(--lp-gap-m)",
           border: `6px solid ${C.line}`,
           boxShadow: `10px 10px 0 ${C.shadow}`,
           animationDelay: ".1s",
         }}>
-          <PixelImage master={master} res={RES_STEPS[0]} size={184} />
+          <PixelImage master={master} res={RES_STEPS[0]} size={184} displaySize="var(--lp-demo)" />
         </div>
 
-        <Hearts left={MAX_GUESSES} total={MAX_GUESSES} label={`${MAX_GUESSES} guesses`} style={{ marginTop: 26 }} />
+        <Hearts left={MAX_GUESSES} total={MAX_GUESSES} label={`${MAX_GUESSES} guesses`} style={{ marginTop: "var(--lp-gap-l)" }} />
 
         {/* How it plays out: the same picture after each miss. */}
-        <div className="lp-in" style={{ display: "flex", gap: 8, marginTop: 20, animationDelay: ".15s" }}
+        <div className="lp-in" style={{ display: "flex", gap: 8, marginTop: "var(--lp-gap-m)", animationDelay: ".15s" }}
           role="img" aria-label="The picture gets sharper after each wrong guess">
           {THUMB_STEPS.map((res, i) => (
             <div key={res} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 7 }}>
@@ -148,8 +167,8 @@ export default function LandingPage() {
         <Link href="/play" className="pxbtn px-accent lp-in" onClick={() => track("play_clicked")} style={{
           display: "block",
           textAlign: "center",
-          marginTop: 24,
-          padding: "15px 0",
+          marginTop: "var(--lp-gap-l)",
+          padding: "var(--lp-cta-py) 0",
           fontFamily: "var(--font-display), monospace",
           fontWeight: 700,
           fontSize: 18,
@@ -174,7 +193,7 @@ export default function LandingPage() {
               alignItems: "center",
               justifyContent: "center",
               gap: 9,
-              marginTop: 18,
+              marginTop: "var(--lp-gap-s)",
               padding: "11px 0",
               fontFamily: "var(--font-display), monospace",
               fontWeight: 700,
@@ -206,7 +225,7 @@ export default function LandingPage() {
           flexWrap: "wrap",
           justifyContent: "center",
           gap: 14,
-          marginTop: 30,
+          marginTop: "var(--lp-nav-mt)",
           fontSize: 13,
         }}>
           <Link href="/credits" style={{ color: C.creamDim, textDecoration: "none" }}>Credits</Link>

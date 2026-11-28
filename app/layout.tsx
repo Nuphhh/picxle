@@ -59,6 +59,7 @@ export const metadata: Metadata = {
 // Also paints the background colour immediately. Tiny and dependency-free.
 // t is "light" | "dark" | "system" (or absent = system). "system"/absent follow
 // the OS via prefers-color-scheme. Runs before paint so there's no flash.
+// The two hex colours must match THEME_BG in src/adapters/browser/theme.ts.
 const themeScript = `(function(){try{var t=localStorage.getItem('picxle-theme');var d=t==='dark'?true:t==='light'?false:window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.backgroundColor=d?'#0a0f3d':'#e8ebff';}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {

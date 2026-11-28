@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fitRect } from "./pixelate";
 import { shareText } from "./share";
-import { getThemeMode, nextThemeMode, resolveDark, themeGlyph } from "./theme";
+import { applyThemeMode, getThemeMode, nextThemeMode, resolveDark, THEME_BG, themeGlyph } from "./theme";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,6 +62,18 @@ describe("theme", () => {
     expect(getThemeMode()).toBe("system");
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); } });
     expect(getThemeMode()).toBe("system");
+  });
+
+  it("switching theme repaints the <html> background, not just data-theme", () => {
+    // A stand-in <html> element: just the two things paintTheme touches.
+    const root = { dataset: {} as Record<string, string>, style: { backgroundColor: THEME_BG.dark } };
+    vi.stubGlobal("document", { documentElement: root });
+    vi.stubGlobal("localStorage", { setItem: vi.fn() });
+    applyThemeMode("light");
+    expect(root.dataset.theme).toBe("light");
+    expect(root.style.backgroundColor).toBe(THEME_BG.light);
+    applyThemeMode("dark");
+    expect(root.style.backgroundColor).toBe(THEME_BG.dark);
   });
 });
 
