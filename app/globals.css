@@ -101,6 +101,24 @@
   --px-btn-py: 14px;
   --px-skip-py: 10px;
 }
+
+/* ── Motion tokens ────────────────────────────────────────────────────────
+   One set of timings for the whole game, so everything moves at the same
+   "speed of feel". Rules of thumb:
+     --dur-fast  presses, hovers, tiny nudges (should feel instant)
+     --dur-med   things arriving: a guess row, a tag, a modal
+     --dur-slow  the big moments (reveal, celebration). Nothing goes past
+                 ~700ms: motion must never make the player wait.
+   --ease-pop overshoots a little past the end and settles back (the 1.4 is
+   what makes it go past 100%), which reads as springy and arcade-y. Use it
+   for things that pop IN, not for things leaving. */
+:root {
+  --dur-fast: 120ms;
+  --dur-med: 220ms;
+  --dur-slow: 450ms;
+  --ease-pop: cubic-bezier(.2, 1.4, .4, 1);
+}
+
 /* Phones (anything shorter than a tablet/desktop). The image scales fluidly
    with viewport height so the header, image, guesses and input all fit on one
    screen — no scrolling to reach the guess box. The offset in the canvas
@@ -170,14 +188,43 @@ body {
 
 /* Main buttons. The shadow sits 6px under the button like a key's side;
    pressing slides the button 4px down into it, so it feels physically
-   pushed. */
+   pushed.
+
+   The button's top edge + shadow always add up to the same 6px "key
+   height", in every state:
+     rest     0px down, 6px shadow
+     hover    1px UP,   7px shadow  (lifts slightly toward the pointer)
+     pressed  4px down, 2px shadow
+   So the bottom of the shadow never moves and nothing below it shifts.
+
+   Only `transform` and `box-shadow` animate, and `transform` never changes
+   layout. Each state sets the WHOLE transform, so hover and press can't stack
+   into some in-between value. */
 .pxbtn {
   border: 3px solid var(--line);
   border-radius: 0;
   box-shadow: 0 6px 0 var(--shadow);
-  transition: transform .07s ease, box-shadow .07s ease, background .2s ease, color .2s ease;
+  transform: translateY(0);
+  /* Pressing has to feel instant, so it's quicker than --dur-fast; colour
+     changes (theme switch) can take their time. */
+  transition:
+    transform 70ms ease-out,
+    box-shadow 70ms ease-out,
+    background var(--dur-med) ease,
+    color var(--dur-med) ease;
   -webkit-tap-highlight-color: transparent;
 }
+/* (hover: hover) means "this device has a real pointer". Without it, phones
+   would leave the button stuck in its hover state after you tap it. */
+@media (hover: hover) {
+  .pxbtn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 0 var(--shadow);
+    transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-med), var(--dur-med);
+  }
+}
+/* :active comes after :hover in the file, so when both apply (the mouse is
+   over the button AND held down) the press wins. */
 .pxbtn:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow: 0 2px 0 var(--shadow);
@@ -236,4 +283,30 @@ input:focus-visible,
 [role="option"]:focus-visible {
   outline: 3px solid var(--active);
   outline-offset: 3px;
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────────
+   For players who've turned on "Reduce motion" (or "Remove animations") in
+   their device settings. Movement on screen can cause dizziness or nausea for
+   some people, so this is an accessibility setting, not a style preference.
+
+   Rather than switching animations OFF (animation: none), this squashes them
+   to almost zero time. That matters: anything that starts hidden and animates
+   to visible (opacity 0 → 1) still ends up visible, and code that waits for
+   an "animationend" event still gets one. It just happens instantly.
+   iteration-count 1 stops looping animations from flickering at that speed.
+
+   The `*` selector plus !important makes this beat every animation in the
+   app, including inline styles and the <style> blocks inside components, so
+   any keyframes added later are covered automatically. JavaScript-driven
+   motion isn't covered: use the useReducedMotion() hook for that. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

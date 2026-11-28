@@ -84,7 +84,12 @@ export default function LandingPage() {
           from { opacity: 0; transform: translateY(10px) }
           to   { opacity: 1; transform: translateY(0) }
         }
-        .lp-in { animation: fadeUp .35s ease both; }
+        /* Fill mode "backwards" (not "both"): hold the hidden "from" frame
+           during the stagger delay, then let go once the animation ends.
+           "both" kept holding the final transform forever, and an animation
+           beats any normal CSS rule, so the Play button (which is also
+           .lp-in) could never move down when pressed. */
+        .lp-in { animation: fadeUp .35s ease backwards; }
         @media (prefers-reduced-motion: reduce) { .lp-in { animation: none; } }
 
         /* Sizes and gaps that shrink on short screens. Inline styles can't hold
