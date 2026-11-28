@@ -37,7 +37,7 @@ import { formatCountdown, msUntilNextPuzzle, utcDay } from "@/src/domain/dates";
 import type { PuzzleSummary } from "@/src/domain/puzzle";
 import { drawImageError, drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
 import { getThemeMode, nextThemeMode, applyThemeMode, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
-import { Hearts, Logo, PixelArt, ThemeIcon, ICON_CLOSE, ICON_ENLARGE, ICON_HELP, ICON_PERSON } from "@/components/cabinet";
+import { CloseButton, Hearts, Logo, PixelArt, ThemeIcon, ICON_CLOSE, ICON_ENLARGE, ICON_HELP, ICON_PERSON } from "@/components/cabinet";
 
 // Colours are CSS custom properties (defined in globals.css) driven by the
 // data-theme attribute on <html>. Because every value below is a var()
@@ -72,12 +72,36 @@ const C = {
 // The domain names a colour ("green"); the UI decides what that looks like.
 // `Record<Tone, string>` makes TypeScript insist every Tone has an entry.
 const TONE_COLOR: Record<Tone, string> = {
-  blue: C.blue,
+  blue: C.logo, // the brand colour per theme: cobalt in light, yellow in dark (cobalt text is unreadable on navy)
   green: C.green,
   cream: C.cream,
   dim: C.creamDim,
   coral: C.coral,
 };
+
+// The dimmed backdrop behind every pop-up. A deep navy tint (not plain black)
+// so it belongs to the cabinet palette in both themes.
+const OVERLAY = {
+  position: "fixed", inset: 0, background: "rgba(5,8,40,.88)",
+  display: "flex", alignItems: "center", justifyContent: "center",
+  zIndex: 100, animation: "overlayIn .15s ease",
+} as const;
+
+// The pop-up card itself. Its colour, thick border and hard shadow come from
+// the .px-panel class in globals.css, so this only sets size and motion.
+// (Setting border/background here would override the class: inline wins.)
+const PANEL = {
+  width: "min(88vw, 380px)", position: "relative",
+  animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both",
+} as const;
+
+// Stat boxes (PLAYED / WIN % / ...): square, thick border, pixel-font number.
+const STAT_BOX = { flex: 1, textAlign: "center", background: C.ink, border: `3px solid ${C.line}`, padding: "10px 2px" } as const;
+const STAT_VALUE = { fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 20, color: C.cream, lineHeight: 1 } as const;
+const STAT_LABEL = { fontSize: 9, fontWeight: 600, letterSpacing: "1px", color: C.creamDim, marginTop: 6 } as const;
+
+// Small headings inside pop-ups ("GUESS DISTRIBUTION").
+const MODAL_LABEL = { fontFamily: "var(--font-display), monospace", fontSize: 11, letterSpacing: "1px", color: C.creamDim, margin: "0 0 10px", textAlign: "center" } as const;
 
 // Shared look for the little "HARD" / "MISS" labels.
 const TAG_STYLE = {
@@ -750,14 +774,15 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
       {/* ── Category hint modal ── */}
       {hintOpen && (
-        <div onClick={() => setHintOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, padding: "24px 20px", width: "min(90vw, 380px)", maxHeight: "75vh", display: "flex", flexDirection: "column", position: "relative", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
-            <button onClick={() => setHintOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: C.line, border: "none", color: C.cream, fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
-            <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 18, color: C.cream, marginBottom: 4 }}>{puzzle.category}</p>
-            <p style={{ fontSize: 11, color: C.creamDim, letterSpacing: "0.5px", marginBottom: 16 }}>Examples from this category — your answer is something like these.</p>
+        <div onClick={() => setHintOpen(false)} style={OVERLAY}>
+          <div onClick={(e) => e.stopPropagation()} className="px-panel" style={{ ...PANEL, padding: "22px 20px", maxHeight: "75vh", display: "flex", flexDirection: "column" }}>
+            <CloseButton onClick={() => setHintOpen(false)} />
+            {/* paddingRight keeps the heading clear of the close button */}
+            <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, color: C.cream, margin: "0 0 6px", paddingRight: 52, textTransform: "uppercase" }}>{puzzle.category}</p>
+            <p style={{ fontSize: 12, color: C.creamDim, margin: "0 0 16px", paddingRight: 40, lineHeight: 1.5 }}>Examples from this category — your answer is something like these.</p>
             <div style={{ overflowY: "auto", display: "flex", flexWrap: "wrap", gap: 8 }}>
               {(CATEGORY_HINTS[puzzle.category] ?? []).map((item) => (
-                <span key={item} style={{ padding: "4px 10px", borderRadius: 20, border: `1px solid ${C.line}`, fontSize: 12, color: C.creamDim }}>{item}</span>
+                <span key={item} style={{ padding: "4px 8px", border: `2px solid ${C.line}`, background: C.ink, fontSize: 12, color: C.cream }}>{item}</span>
               ))}
             </div>
           </div>
@@ -766,12 +791,13 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
       {/* ── Stats modal ── */}
       {statsOpen && stats && (
-        <div onClick={() => setStatsOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, width: "min(90vw, 380px)", position: "relative", overflow: "hidden", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
-            <button onClick={() => setStatsOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: "rgba(0,0,0,.5)", border: "none", color: "#fff", fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }}>×</button>
+        <div onClick={() => setStatsOpen(false)} style={OVERLAY}>
+          <div onClick={(e) => e.stopPropagation()} className="px-panel" style={PANEL}>
+            <CloseButton onClick={() => setStatsOpen(false)} />
 
-            <div style={{ maxHeight: "90vh", overflowY: "auto" }}>
-              <div style={{ width: "100%", height: "min(55vw, 220px)", overflow: "hidden" }}>
+            {/* 90vh minus room for the border and shadow, so the card never runs off-screen */}
+            <div style={{ maxHeight: "calc(90vh - 20px)", overflowY: "auto" }}>
+              <div style={{ width: "100%", height: "min(55vw, 220px)", overflow: "hidden", borderBottom: `3px solid ${C.line}` }}>
                 <img src={api.imageUrl(puzzle.id)} alt="today's puzzle" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
               </div>
 
@@ -797,7 +823,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 {(() => {
                   const { text, tone } = resultMessage(progress);
                   const color = TONE_COLOR[tone];
-                  return <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 20, color, margin: 0 }}>{text}</p>;
+                  return <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 20, color, margin: 0 }}>{text}</p>;
                 })()}
               </div>
 
@@ -810,15 +836,15 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       { label: "STREAK", value: playerStreak.current },
                       { label: "BEST",   value: playerStreak.max },
                     ].map(({ label, value }) => (
-                      <div key={label} style={{ flex: 1, textAlign: "center", background: C.ink, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 4px" }}>
-                        <div style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
-                        <div style={{ fontSize: 9, letterSpacing: "1px", color: C.creamDim, marginTop: 4 }}>{label}</div>
+                      <div key={label} style={STAT_BOX}>
+                        <div style={STAT_VALUE}>{value}</div>
+                        <div style={STAT_LABEL}>{label}</div>
                       </div>
                     ))}
                   </div>
                 )}
 
-                <p style={{ fontSize: 10, letterSpacing: "2px", color: C.creamDim, margin: "0 0 10px", textAlign: "center" }}>GUESS DISTRIBUTION</p>
+                <p style={MODAL_LABEL}>GUESS DISTRIBUTION</p>
                 {(() => {
                   const maxCount = Math.max(...Object.values(stats.counts), 1);
                   return SCORES.map((n) => {
@@ -826,7 +852,8 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                     const pct = stats.total > 0 ? Math.round((count / stats.total) * 100) : 0;
                     const barPct = Math.round((count / maxCount) * 100);
                     const isMe = (status === "won" && n === guesses.length) || (status === "lost" && n === 6);
-                    const barColor = isMe ? (status === "won" ? C.green : C.coral) : C.line;
+                    // Everyone's bars are cobalt; YOUR result is the yellow one.
+                    const barColor = isMe ? C.accent : C.blue;
                     // Bars animate from 0 → target width after modal opens (barsActive state)
                     const targetWidth = count > 0 ? `${Math.max(barPct, 8)}%` : "4%";
                     return (
@@ -834,19 +861,18 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                         <span style={{ width: 14, textAlign: "right", fontSize: 13, color: isMe ? C.cream : C.creamDim, fontWeight: isMe ? 700 : 400, flexShrink: 0 }}>
                           {n === 6 ? "X" : n}
                         </span>
-                        <div style={{ flex: 1, background: C.ink, borderRadius: 3, height: 22, overflow: "hidden" }}>
+                        <div style={{ flex: 1, background: C.ink, height: 22, overflow: "hidden" }}>
                           <div style={{
                             height: "100%",
                             width: barsActive ? targetWidth : "0%",
                             background: barColor,
-                            borderRadius: 3,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "flex-end",
                             paddingRight: 7,
                             transition: `width .5s cubic-bezier(0.22,1,0.36,1) ${n * 40}ms`,
                           }}>
-                            {count > 0 && barsActive && <span style={{ fontSize: 10, fontWeight: 700, color: isMe ? "#fff" : C.creamDim }}>{pct}%</span>}
+                            {count > 0 && barsActive && <span style={{ fontSize: 10, fontWeight: 700, color: isMe ? C.onAccent : "#fff" }}>{pct}%</span>}
                           </div>
                         </div>
                       </div>
@@ -871,11 +897,11 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
       {/* ── Profile modal ── */}
       {helpOpen && (
-        <div onClick={() => setHelpOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease", padding: 20 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, width: "min(90vw, 380px)", maxHeight: "90vh", overflowY: "auto", position: "relative", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
-            <button onClick={() => setHelpOpen(false)} aria-label="Close" style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: C.line, border: "none", color: C.cream, fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>×</button>
-            <div style={{ padding: "24px 22px 22px" }}>
-              <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, margin: "0 0 6px" }}>How to play</h2>
+        <div onClick={() => setHelpOpen(false)} style={OVERLAY}>
+          <div onClick={(e) => e.stopPropagation()} className="px-panel" style={{ ...PANEL, maxHeight: "calc(90vh - 20px)", overflowY: "auto" }}>
+            <CloseButton onClick={() => setHelpOpen(false)} />
+            <div style={{ padding: "22px 22px 22px" }}>
+              <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 20, color: C.cream, margin: "0 0 8px", paddingRight: 52, lineHeight: 1.2 }}>HOW TO PLAY</h2>
               <p style={{ fontSize: 13, color: C.creamDim, margin: "0 0 18px", lineHeight: 1.6 }}>Guess the daily image before it comes into focus.</p>
               <ol style={{ margin: 0, paddingLeft: 20, color: C.cream, fontSize: 14, lineHeight: 1.7 }}>
                 <li style={{ marginBottom: 8 }}>A new <strong>pixelated image</strong> appears each day — blocky and hard to make out.</li>
@@ -892,21 +918,19 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       )}
 
       {profileOpen && (
-        <div onClick={() => setProfileOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, width: "min(90vw, 380px)", maxHeight: "90vh", overflowY: "auto", position: "relative", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
-            <button onClick={() => setProfileOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: C.line, border: "none", color: C.cream, fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>×</button>
+        <div onClick={() => setProfileOpen(false)} style={OVERLAY}>
+          <div onClick={(e) => e.stopPropagation()} className="px-panel" style={{ ...PANEL, maxHeight: "calc(90vh - 20px)", overflowY: "auto" }}>
+            <CloseButton onClick={() => setProfileOpen(false)} />
 
-            <div style={{ padding: "24px 20px 20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-                <div style={{ width: 40, height: 40, borderRadius: "50%", background: C.line, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill={C.creamDim}>
-                    <circle cx="12" cy="7" r="5"/>
-                    <path d="M3 21c0-5 4-8 9-8s9 3 9 8"/>
-                  </svg>
+            <div style={{ padding: "22px 20px 20px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
+                {/* Square pixel avatar, same person icon as the header button */}
+                <div style={{ width: 44, height: 44, background: C.accent, color: C.onAccent, border: `3px solid ${C.line}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <PixelArt rows={ICON_PERSON} size={20} />
                 </div>
                 <div>
-                  <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 18, color: C.cream, margin: 0 }}>Guest</p>
-                  <p style={{ fontSize: 11, color: C.creamDim, margin: 0, letterSpacing: "0.5px" }}>anonymous player</p>
+                  <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, color: C.cream, margin: 0 }}>GUEST</p>
+                  <p style={{ fontSize: 12, color: C.creamDim, margin: "2px 0 0" }}>anonymous player</p>
                 </div>
               </div>
 
@@ -919,14 +943,14 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       { label: "STREAK",       value: playerStreak.current },
                       { label: "BEST STREAK",  value: playerStreak.max },
                     ].map(({ label, value }) => (
-                      <div key={label} style={{ flex: 1, textAlign: "center", background: C.ink, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 4px" }}>
-                        <div style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
-                        <div style={{ fontSize: 9, letterSpacing: "1px", color: C.creamDim, marginTop: 4 }}>{label}</div>
+                      <div key={label} style={STAT_BOX}>
+                        <div style={STAT_VALUE}>{value}</div>
+                        <div style={STAT_LABEL}>{label}</div>
                       </div>
                     ))}
                   </div>
 
-                  <p style={{ fontSize: 10, letterSpacing: "2px", color: C.creamDim, margin: "0 0 10px", textAlign: "center" }}>YOUR GUESS DISTRIBUTION</p>
+                  <p style={MODAL_LABEL}>YOUR GUESS DISTRIBUTION</p>
                   {(() => {
                     const counts = playerStreak.counts;
                     const total = playerStreak.played;
@@ -938,12 +962,11 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       return (
                         <div key={n} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                           <span style={{ width: 14, textAlign: "right", fontSize: 13, color: C.creamDim, flexShrink: 0 }}>{n === 6 ? "X" : n}</span>
-                          <div style={{ flex: 1, background: C.ink, borderRadius: 3, height: 22, overflow: "hidden" }}>
+                          <div style={{ flex: 1, background: C.ink, height: 22, overflow: "hidden" }}>
                             <div style={{
                               height: "100%",
                               width: count > 0 ? `${Math.max(barPct, 8)}%` : "4%",
                               background: n === 6 ? C.coral : C.blue,
-                              borderRadius: 3,
                               display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 7,
                               transition: "width .5s ease",
                             }}>

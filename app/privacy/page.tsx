@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { isAnalyticsOptedOut, setAnalyticsOptOut } from "@/src/adapters/browser/analytics";
+import { PixelSwitch } from "@/components/cabinet";
 
 // Theme-aware via globals.css: resolve to the right colour in light and dark.
 const cream = "var(--cream)";
 const dim = "var(--creamDim)";
-const blue = "var(--blue)";
-const line = "var(--line)";
+const link = "var(--link)"; // text links; readable in both themes
 
 export default function PrivacyPolicy() {
   // Read the saved opt-out state after mount (localStorage isn't available during
@@ -27,16 +27,16 @@ export default function PrivacyPolicy() {
       maxWidth: 680,
       margin: "0 auto",
       padding: "48px 24px 80px",
-      fontFamily: "Georgia, serif",
+      fontFamily: "var(--font-body), sans-serif",
       color: cream,
       lineHeight: 1.8,
       fontSize: 16,
     }}>
-      <a href="/" style={{ fontFamily: "monospace", fontSize: 13, color: dim, textDecoration: "none", letterSpacing: "1px" }}>
+      <a href="/" style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: dim, textDecoration: "none" }}>
         ← PICXLE
       </a>
 
-      <h1 style={{ fontFamily: "sans-serif", fontWeight: 800, fontSize: 32, margin: "32px 0 4px", letterSpacing: "-1px", color: cream }}>
+      <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 28, lineHeight: 1.2, margin: "32px 0 8px", color: cream }}>
         Privacy Policy
       </h1>
       <p style={{ color: dim, fontSize: 14, margin: "0 0 40px" }}>Last updated: June 2026</p>
@@ -46,7 +46,7 @@ export default function PrivacyPolicy() {
         information the app collects and how it is used.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         What we collect
       </h2>
       <p>
@@ -76,7 +76,7 @@ export default function PrivacyPolicy() {
         random anonymous ID and never include your name, email, or location.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         How we use it
       </h2>
       <p>
@@ -88,7 +88,7 @@ export default function PrivacyPolicy() {
         &ldquo;Do Not Track&rdquo; setting.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         Your choices
       </h2>
       <p>
@@ -96,24 +96,8 @@ export default function PrivacyPolicy() {
         like. This never affects your gameplay, streak or stats.
       </p>
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16 }}>
-        <button
-          onClick={toggleAnalytics}
-          role="switch"
-          aria-checked={!optedOut}
-          aria-label="Analytics on or off"
-          style={{
-            position: "relative", width: 52, height: 30, flexShrink: 0,
-            borderRadius: 999, border: "none", cursor: "pointer", padding: 0,
-            background: optedOut ? line : blue, transition: "background .2s ease",
-          }}
-        >
-          <span style={{
-            position: "absolute", top: 3, left: optedOut ? 3 : 25,
-            width: 24, height: 24, borderRadius: "50%", background: "#fff",
-            transition: "left .2s ease", boxShadow: "0 1px 3px rgba(0,0,0,.3)",
-          }} />
-        </button>
-        <span style={{ fontFamily: "sans-serif", fontWeight: 600, fontSize: 16, color: cream }}>
+        <PixelSwitch on={!optedOut} onClick={toggleAnalytics} label="Analytics on or off" />
+        <span style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: cream }}>
           Analytics {optedOut ? "off" : "on"}
         </span>
       </div>
@@ -122,7 +106,7 @@ export default function PrivacyPolicy() {
         &ldquo;Do Not Track&rdquo; setting automatically.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         Third-party services
       </h2>
       <p>Picxle uses the following third-party services to operate:</p>
@@ -130,23 +114,23 @@ export default function PrivacyPolicy() {
         <li style={{ marginBottom: 8 }}>
           <strong>Supabase</strong> — stores puzzle data and anonymous completion
           records. Data may be stored in the EU or US.{" "}
-          <a href="https://supabase.com/privacy" style={{ color: blue }}>Supabase Privacy Policy</a>
+          <a href="https://supabase.com/privacy" style={{ color: link }}>Supabase Privacy Policy</a>
         </li>
         <li style={{ marginBottom: 8 }}>
           <strong>Vercel</strong> — hosts the app and handles web requests.
           Standard server access logs may be retained briefly by Vercel.{" "}
-          <a href="https://vercel.com/legal/privacy-policy" style={{ color: blue }}>Vercel Privacy Policy</a>
+          <a href="https://vercel.com/legal/privacy-policy" style={{ color: link }}>Vercel Privacy Policy</a>
         </li>
         <li>
           <strong>PostHog</strong> — privacy-focused product analytics, hosted in
           the EU. Receives the anonymous usage events described above, tied only
           to your random anonymous ID. We do not use session recording or
           advertising features.{" "}
-          <a href="https://posthog.com/privacy" style={{ color: blue }}>PostHog Privacy Policy</a>
+          <a href="https://posthog.com/privacy" style={{ color: link }}>PostHog Privacy Policy</a>
         </li>
       </ul>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         Children
       </h2>
       <p>
@@ -154,7 +138,7 @@ export default function PrivacyPolicy() {
         the age of 13.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         Changes
       </h2>
       <p>
@@ -162,12 +146,12 @@ export default function PrivacyPolicy() {
         with a revised date.
       </p>
 
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "40px 0 8px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "40px 0 8px", color: cream }}>
         Contact
       </h2>
       <p>
         Questions about this policy can be sent to{" "}
-        <a href="mailto:picxlebypenrose@gmail.com" style={{ color: blue }}>
+        <a href="mailto:picxlebypenrose@gmail.com" style={{ color: link }}>
           picxlebypenrose@gmail.com
         </a>
       </p>

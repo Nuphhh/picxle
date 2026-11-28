@@ -21,7 +21,7 @@ export const revalidate = 3600;
 // (matches the privacy page). Hardcoded values were light-on-light in light mode.
 const cream = "var(--cream)";
 const dim = "var(--creamDim)";
-const blue = "var(--blue)";
+const link = "var(--link)"; // text links; readable in both themes
 const line = "var(--line)";
 
 const LICENSE_LINKS = {
@@ -43,16 +43,16 @@ function Group({ title, note, items }: { title: string; note: string; items: Cre
   if (!items.length) return null;
   return (
     <section style={{ marginTop: 40 }}>
-      <h2 style={{ fontFamily: "sans-serif", fontWeight: 700, fontSize: 20, margin: "0 0 4px", color: cream }}>
+      <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 18, lineHeight: 1.3, margin: "0 0 4px", color: cream }}>
         {title} <span style={{ color: dim, fontWeight: 400, fontSize: 15 }}>({items.length})</span>
       </h2>
       <p style={{ color: dim, fontSize: 14, margin: "0 0 16px" }}>{note}</p>
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {items.map((r, i) => (
-          <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: `1px solid ${line}`, fontSize: 14 }}>
+          <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: `2px solid ${line}`, fontSize: 14 }}>
             <span style={{ color: cream }}>{r.attribution || "Wikimedia Commons"}</span>
             <a href={sourceLink(r.imageSrc)} target="_blank" rel="noopener noreferrer"
-               style={{ color: blue, textDecoration: "none", fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }}>
+               style={{ color: link, textDecoration: "none", fontFamily: "var(--font-display), monospace", fontSize: 12, whiteSpace: "nowrap" }}>
               source ↗
             </a>
           </li>
@@ -68,19 +68,19 @@ export default async function Credits() {
   const attributed = credits.filter((r) => needsCredit(r.license));
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto", padding: "48px 24px 80px", fontFamily: "Georgia, serif", color: cream, lineHeight: 1.8, fontSize: 16 }}>
-      <a href="/" style={{ fontFamily: "monospace", fontSize: 13, color: dim, textDecoration: "none", letterSpacing: "1px" }}>
+    <div style={{ maxWidth: 680, margin: "0 auto", padding: "48px 24px 80px", fontFamily: "var(--font-body), sans-serif", color: cream, lineHeight: 1.8, fontSize: 16 }}>
+      <a href="/" style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: dim, textDecoration: "none" }}>
         ← PICXLE
       </a>
 
-      <h1 style={{ fontFamily: "sans-serif", fontWeight: 800, fontSize: 32, margin: "32px 0 4px", letterSpacing: "-1px", color: cream }}>
+      <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 28, lineHeight: 1.2, margin: "32px 0 8px", color: cream }}>
         Image credits
       </h1>
       <p style={{ color: dim, fontSize: 14, margin: "0 0 24px" }}>The images behind the puzzles, and who made them.</p>
 
       <p>
         Many Picxle puzzles use openly-licensed images by other creators, mostly from{" "}
-        <a href="https://commons.wikimedia.org" style={{ color: blue }}>Wikimedia Commons</a>.
+        <a href="https://commons.wikimedia.org" style={{ color: link }}>Wikimedia Commons</a>.
         Public-domain and CC0 images carry no conditions; CC&nbsp;BY images are used
         with credit to their authors below. Each “source” link opens the original
         file, where the full licence and author details live.
@@ -91,9 +91,9 @@ export default async function Credits() {
       </p>
       <p style={{ fontSize: 14, color: dim }}>
         Licences:{" "}
-        <a href={LICENSE_LINKS["CC-BY"]} style={{ color: blue }}>CC&nbsp;BY</a>,{" "}
-        <a href={LICENSE_LINKS["CC0"]} style={{ color: blue }}>CC0</a>,{" "}
-        <a href={LICENSE_LINKS["PD"]} style={{ color: blue }}>public&nbsp;domain</a>.
+        <a href={LICENSE_LINKS["CC-BY"]} style={{ color: link }}>CC&nbsp;BY</a>,{" "}
+        <a href={LICENSE_LINKS["CC0"]} style={{ color: link }}>CC0</a>,{" "}
+        <a href={LICENSE_LINKS["PD"]} style={{ color: link }}>public&nbsp;domain</a>.
       </p>
 
       {credits.length === 0 && (

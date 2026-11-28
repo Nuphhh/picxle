@@ -111,6 +111,37 @@ export const ICON_ENLARGE = [
   "####.####",
 ];
 
+/** The square yellow ✕ in the top-right corner of every pop-up. Its parent
+ *  must be `position: relative` so "absolute" places it in that corner. */
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="px-icon-btn" aria-label="Close"
+      style={{ position: "absolute", top: 10, right: 10, zIndex: 2 }}>
+      <PixelArt rows={ICON_CLOSE} size={16} />
+    </button>
+  );
+}
+
+/** A square on/off switch (daily reminder, analytics). role="switch" plus
+ *  aria-checked is what tells a screen reader "this is a toggle, and it's on".
+ *  Off: empty track, navy knob on the left. On: cobalt track, yellow knob
+ *  slid to the right, so the state reads by position AND colour. */
+export function PixelSwitch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button onClick={onClick} role="switch" aria-checked={on} aria-label={label}
+      style={{
+        position: "relative", width: 52, height: 30, flexShrink: 0, boxSizing: "border-box",
+        border: "3px solid var(--line)", borderRadius: 0, padding: 0, cursor: "pointer",
+        background: on ? "var(--blue)" : "var(--ink)", transition: "background .15s ease",
+      }}>
+      <span style={{
+        position: "absolute", top: 3, left: on ? 27 : 3, width: 16, height: 18,
+        background: on ? "var(--accent)" : "var(--line)", transition: "left .15s steps(3)",
+      }} />
+    </button>
+  );
+}
+
 /** Theme button icon: a moon in light mode (tap for dark), a sun in dark
  *  mode, and a half-circle when following the phone's setting. The cycle
  *  itself (light → dark → system) is unchanged; see src/adapters/browser/theme.ts. */
