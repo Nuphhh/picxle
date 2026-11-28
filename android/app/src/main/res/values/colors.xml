@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light mode splash background — matches app LIGHT.ink -->
-    <color name="splashBackground">#faf6ef</color>
+    <!-- Light mode splash background — matches the app's light --ink (app/globals.css) -->
+    <color name="splashBackground">#e8ebff</color>
 </resources>
