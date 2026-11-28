@@ -29,14 +29,15 @@ import {
   type Tone,
 } from "@/src/domain/game";
 import { normaliseGuess } from "@/src/domain/guess";
-import { MAX_GUESSES, RES_STEPS } from "@/src/domain/rules";
-import { SCORES, difficultyOf, type Difficulty, type PlayerStats, type PuzzleDistribution } from "@/src/domain/stats";
+import { MAX_GUESSES } from "@/src/domain/rules";
+import { SCORES, difficultyOf, type PlayerStats, type PuzzleDistribution } from "@/src/domain/stats";
 import { buildShareText } from "@/src/domain/share";
 import { suggestAnswers } from "@/src/domain/suggestions";
 import { formatCountdown, msUntilNextPuzzle, utcDay } from "@/src/domain/dates";
 import type { PuzzleSummary } from "@/src/domain/puzzle";
 import { drawImageError, drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
-import { getThemeMode, nextThemeMode, applyThemeMode, themeGlyph, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
+import { getThemeMode, nextThemeMode, applyThemeMode, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
+import { Hearts, Logo, PixelArt, ThemeIcon, ICON_CLOSE, ICON_ENLARGE, ICON_HELP, ICON_PERSON } from "@/components/cabinet";
 
 // Colours are CSS custom properties (defined in globals.css) driven by the
 // data-theme attribute on <html>. Because every value below is a var()
@@ -78,12 +79,16 @@ const TONE_COLOR: Record<Tone, string> = {
   coral: C.coral,
 };
 
-const DIFFICULTY_COLOR: Record<Difficulty, string> = {
-  EASY: C.green,
-  MEDIUM: C.blue,
-  HARD: "#f97316",
-  BRUTAL: C.coral,
-};
+// Shared look for the little "HARD" / "MISS" labels.
+const TAG_STYLE = {
+  background: C.tagBg,
+  color: C.tagFg,
+  fontFamily: "var(--font-display), monospace",
+  fontSize: 11,
+  lineHeight: 1,
+  padding: "4px 6px",
+  letterSpacing: "0.5px",
+} as const;
 
 // Shared with the guess API — the client blocks anything not in the dictionary,
 // so if the two normalised differently a player could type a word the server
@@ -568,8 +573,8 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
   if (showMissedPrompt && yesterdayPuzzle) {
     return (
       <div className="page-root" style={{ background: C.ink, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", fontFamily: "var(--font-body), sans-serif" }}>
-        <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 46, margin: "0 0 32px", lineHeight: 1, color: C.cream }}>
-          PIC<span style={{ color: C.blue }}>X</span>LE
+        <h1 style={{ margin: "0 0 32px" }}>
+          <Logo size={44} shadow={4} />
         </h1>
         <div className="px-panel" style={{ padding: "28px 24px", width: "calc(100% - 10px)", maxWidth: 340, textAlign: "center" }}>
           <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 20, color: C.cream, margin: "0 0 10px" }}>
@@ -609,13 +614,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       </div>
     );
   }
-
-  // Derive canvas glow based on game state
-  const canvasGlow = status === "won"
-    ? `0 18px 40px -20px #000, 0 0 0 2px rgba(${C.greenRGB}, .33)`
-    : status === "lost"
-    ? `0 18px 40px -20px #000, 0 0 0 2px rgba(${C.coralRGB}, .27)`
-    : "0 18px 40px -20px #000";
 
   return (
     <div
@@ -665,10 +663,12 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           from { opacity: 0; transform: translateY(10px) }
           to   { opacity: 1; transform: translateY(0) }
         }
-        @keyframes sharpPulse {
-          0%,100% { opacity: 1; transform: scaleY(1) }
-          50%     { opacity: .6; transform: scaleY(1.14) }
-        }
+        /* Blinking block cursor in the current guess row. steps(1) makes it
+           snap on/off like an old terminal rather than fading. */
+        @keyframes blink { 50% { opacity: 0 } }
+        .px-cursor { display: inline-block; width: 10px; height: 18px; background: var(--active); animation: blink 1s steps(1) infinite; }
+        /* People who have asked their phone for less motion get a steady cursor. */
+        @media (prefers-reduced-motion: reduce) { .px-cursor { animation: none; } }
         /* .pxbtn and the other button shapes live in globals.css */
         input::placeholder { color: ${C.creamDim}; opacity: .6 }
         @keyframes riseIn {
@@ -676,110 +676,74 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           to   { opacity: 1; transform: translateY(0) }
         }
         /* 44px tall rows = Apple's minimum comfortable touch target. */
-        .px-suggestion { flex-shrink: 0; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; padding: 10px 14px; font-size: 15px; color: ${C.cream}; cursor: pointer; border-bottom: 1px solid ${C.line}; transition: background .1s ease; -webkit-tap-highlight-color: transparent; user-select: none; }
-        .px-suggestion:hover, .px-suggestion:active { background: ${C.line}; }
+        .px-suggestion { flex-shrink: 0; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; padding: 10px 14px; font-size: 15px; color: ${C.cream}; cursor: pointer; border-bottom: 2px solid ${C.line}; transition: background .1s ease; -webkit-tap-highlight-color: transparent; user-select: none; }
+        .px-suggestion:hover, .px-suggestion:active { background: ${C.ink}; }
         .px-suggestion:last-child { border-bottom: none; }
         /* Flipped list: the dividers have to flip too, or the row next to the box
            gets a doubled border. */
-        .px-sugg-up .px-suggestion { border-bottom: none; border-top: 1px solid ${C.line}; }
+        .px-sugg-up .px-suggestion { border-bottom: none; border-top: 2px solid ${C.line}; }
         .px-sugg-up .px-suggestion:last-child { border-top: none; }
       `}</style>
 
       {/* ── Header ── */}
-      {/* Fixed width keeps the corner buttons pinned to the layout edges —
-          without it, hiding the tagline on short screens shrink-wraps the
-          header to the logo and the buttons collide with it. */}
-      <div style={{ textAlign: "center", marginBottom: "var(--px-head-mb)", position: "relative", width: "min(316px, 100%)" }}>
+      {/* A three-column grid: buttons | logo | button. The two outer columns
+          are "1fr" (equal shares of the leftover space), so the logo always
+          sits dead centre even though there are two buttons on the left and
+          one on the right. */}
+      <div style={{ marginBottom: "var(--px-head-mb)", width: "min(316px, 100%)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="px-icon-btn"
+              onClick={() => {
+                setProfileOpen(true);
+                if (!playerStreak) loadPlayerStats();
+              }}
+              title="Your profile"
+              aria-label="Your profile"
+            >
+              <PixelArt rows={ICON_PERSON} size={18} />
+            </button>
+            <button className="px-icon-btn" onClick={() => setHelpOpen(true)} title="How to play" aria-label="How to play">
+              <PixelArt rows={ICON_HELP} size={15} />
+            </button>
+          </div>
 
-        {/* Profile button */}
-        <button
-          onClick={() => {
-            setProfileOpen(true);
-            if (!playerStreak) loadPlayerStats();
-          }}
-          title="Your profile"
-          style={{
-            position: "absolute", top: 0, left: 0,
-            background: "transparent", border: `1px solid ${C.line}`,
-            borderRadius: 20, padding: "4px 10px", fontSize: 13,
-            cursor: "pointer", color: C.creamDim, lineHeight: 1, display: "flex", alignItems: "center", gap: 5,
-            transition: "border-color .15s, color .15s",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.creamDim; e.currentTarget.style.color = C.cream; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.color = C.creamDim; }}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="7" r="5"/>
-            <path d="M3 21c0-5 4-8 9-8s9 3 9 8"/>
-          </svg>
-        </button>
+          <h1 style={{ margin: 0, lineHeight: 1 }}>
+            <Link href="/" aria-label="Back to Picxle home" style={{ textDecoration: "none", display: "inline-block" }}>
+              <Logo size="var(--px-logo)" shadow={3} />
+            </Link>
+          </h1>
 
-        {/* How to play */}
-        <button
-          onClick={() => setHelpOpen(true)}
-          title="How to play"
-          aria-label="How to play"
-          style={{
-            position: "absolute", top: 0, left: 42,
-            background: "transparent", border: `1px solid ${C.line}`,
-            borderRadius: 20, padding: "4px 10px", fontSize: 13, fontWeight: 700,
-            cursor: "pointer", color: C.creamDim, lineHeight: 1,
-            transition: "border-color .15s, color .15s",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.creamDim; e.currentTarget.style.color = C.cream; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.color = C.creamDim; }}
-        >
-          ?
-        </button>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <button
+              className="px-icon-btn"
+              onClick={() => { const next = nextThemeMode(themeMode); applyThemeMode(next); setThemeMode(next); }}
+              title={`Theme: ${themeLabel(themeMode)} — tap to change`}
+              aria-label={`Theme: ${themeLabel(themeMode)}. Tap to change.`}
+            >
+              <ThemeIcon mode={themeMode} />
+            </button>
+          </div>
+        </div>
 
-        {/* Theme toggle */}
-        <button
-          onClick={() => { const next = nextThemeMode(themeMode); applyThemeMode(next); setThemeMode(next); }}
-          title={`Theme: ${themeLabel(themeMode)} — tap to change`}
-          aria-label={`Theme: ${themeLabel(themeMode)}. Tap to change.`}
-          style={{
-            position: "absolute", top: 0, right: 0,
-            background: "transparent", border: `1px solid ${C.line}`,
-            borderRadius: 20, padding: "4px 10px", fontSize: 14,
-            cursor: "pointer", color: C.creamDim, lineHeight: 1,
-            transition: "border-color .15s, color .15s",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.creamDim; e.currentTarget.style.color = C.cream; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.color = C.creamDim; }}
-        >
-          {themeGlyph(themeMode)}
-        </button>
-
-        <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: "var(--px-logo)", margin: 0, lineHeight: 1, color: C.cream }}>
-          <Link href="/" aria-label="Back to Picxle home" style={{ color: "inherit", textDecoration: "none", display: "inline-block" }}>
-            PIC<span style={{ color: C.blue }}>X</span>LE
-          </Link>
-        </h1>
-        <p style={{ margin: "6px 0 0", fontSize: 12, color: C.creamDim, letterSpacing: "1px", display: "var(--px-tagline)" }}>
+        <p style={{ margin: "8px 0 0", fontSize: 12, color: C.creamDim, letterSpacing: "1px", textAlign: "center", display: "var(--px-tagline)" }}>
           GUESS THE IMAGE · IT SHARPENS AS YOU MISS
         </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 10 }}>
           <button
             onClick={() => setHintOpen(true)}
             style={{
-              padding: "3px 12px", borderRadius: 20, border: `1px solid ${C.line}`, background: "transparent",
-              fontSize: 11, letterSpacing: "1.5px", color: C.creamDim, cursor: "pointer",
-              transition: "border-color .15s, color .15s",
+              padding: "4px 10px", borderRadius: 0, border: `3px solid ${C.line}`, background: C.ink2,
+              fontFamily: "var(--font-display), monospace", fontSize: 12, color: C.cream, cursor: "pointer",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.creamDim; e.currentTarget.style.color = C.cream; }}
-            onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.color = C.creamDim; }}
           >
             {puzzle.category.toUpperCase()} ›
           </button>
           {(() => {
             const label = stats && difficultyOf(stats); // null until 5+ players
             if (!label) return null;
-            const color = DIFFICULTY_COLOR[label];
-            return (
-              <span style={{ padding: "3px 10px", borderRadius: 20, border: `1px solid ${color}`, fontSize: 11, letterSpacing: "1.5px", color }}>
-                {label}
-              </span>
-            );
+            return <span style={{ ...TAG_STYLE, fontSize: 12, padding: "7px 8px" }}>{label}</span>;
           })()}
         </div>
       </div>
@@ -999,113 +963,90 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         </div>
       )}
 
-      {/* ── Image canvas ── */}
+      {/* ── Image frame ── */}
+      {/* A thick border plus a hard shadow offset down-right makes the image
+          look like a screen set into the cabinet. No padding: the border hugs
+          the canvas directly. */}
       <div
         onClick={() => imgReady && setIsExpanded(true)}
         style={{
           position: "relative",
-          padding: 8,
           background: C.ink2,
-          borderRadius: 18,
-          border: `1px solid ${C.line}`,
-          boxShadow: canvasGlow,
+          border: `6px solid ${C.line}`,
+          boxShadow: `10px 10px 0 ${C.shadow}`,
           animation: shake ? "shk .38s ease" : "none",
           cursor: imgReady ? "zoom-in" : "default",
-          transition: "box-shadow .4s ease",
         }}
       >
-        <canvas ref={canvasRef} width={300} height={300} style={{ width: "var(--px-canvas)", height: "var(--px-canvas)", borderRadius: 12, display: "block", imageRendering: "pixelated" }} />
+        <canvas ref={canvasRef} width={300} height={300} style={{ width: "var(--px-canvas)", height: "var(--px-canvas)", display: "block", imageRendering: "pixelated" }} />
 
-        {/* Resolution badge — theme-matched, sits in top-left of canvas */}
+        {/* Resolution tag: shows how many blocks across the image is right now */}
         <div style={{
-          position: "absolute", top: 16, left: 16,
-          background: C.ink2,
-          border: `1px solid ${C.line}`,
-          color: C.creamDim,
-          fontSize: 11, padding: "3px 8px", borderRadius: 6, letterSpacing: "1px",
+          position: "absolute", top: 6, left: 6,
+          background: C.accent, color: C.onAccent,
+          border: `2px solid ${C.line}`,
+          fontFamily: "var(--font-display), monospace",
+          fontSize: 13, lineHeight: 1, padding: "3px 6px",
         }}>
-          {!imgReady ? "LOADING…" : revealed ? "FULL RES" : `${res}×${res} PX`}
+          {!imgReady ? "LOADING" : revealed ? "FULL" : `${res}x${res}`}
         </div>
 
         {/* Flash overlay — fades in and out when image sharpens to next resolution */}
         {flashing && (
           <div style={{
             position: "absolute",
-            inset: 8,
-            borderRadius: 12,
+            inset: 0,
             background: "var(--flash)",
             animation: "flashFade .42s ease forwards",
             pointerEvents: "none",
           }} />
         )}
 
-        {/* Zoom affordance — signals the image is tappable to enlarge.
-            Essential on touch, where there is no hover cursor to hint it. */}
+        {/* Enlarge button. Tapping anywhere on the image does the same thing,
+            but a visible button tells touch users it's possible (there's no
+            hover cursor on a phone) and gives keyboard users something to Tab to. */}
         {imgReady && (
-          <div style={{
-            position: "absolute", bottom: 16, right: 16,
-            width: 28, height: 28, borderRadius: 7,
-            background: C.ink2, border: `1px solid ${C.line}`,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            color: C.creamDim, pointerEvents: "none",
-          }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" />
-              <line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" />
-            </svg>
-          </div>
+          <button
+            className="px-icon-btn"
+            aria-label="Enlarge image"
+            title="Enlarge image"
+            onClick={(e) => { e.stopPropagation(); setIsExpanded(true); }}
+            style={{ position: "absolute", bottom: 6, right: 6 }}
+          >
+            <PixelArt rows={ICON_ENLARGE} size={18} />
+          </button>
         )}
       </div>
 
       {/* ── Fullscreen modal ── */}
       {isExpanded && (
-        <div onClick={() => setIsExpanded(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", animation: "modalIn .2s ease both" }}>
-            <canvas ref={modalCanvasRef} width={600} height={600} style={{ width: "min(88vw, 80vh)", height: "min(88vw, 80vh)", imageRendering: "pixelated", borderRadius: 16, display: "block" }} />
-            <button onClick={() => setIsExpanded(false)} style={{ position: "absolute", top: -14, right: -14, width: 32, height: 32, borderRadius: "50%", background: C.ink2, border: `1px solid ${C.line}`, color: C.cream, fontSize: 20, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
+        <div onClick={() => setIsExpanded(false)} style={{ position: "fixed", inset: 0, background: "rgba(5,8,40,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", animation: "modalIn .2s ease both", border: `6px solid ${C.line}`, boxShadow: `10px 10px 0 ${C.shadow}` }}>
+            <canvas ref={modalCanvasRef} width={600} height={600} style={{ width: "min(84vw, 78vh)", height: "min(84vw, 78vh)", imageRendering: "pixelated", display: "block" }} />
+            <button className="px-icon-btn" onClick={() => setIsExpanded(false)} aria-label="Close" style={{ position: "absolute", top: -22, right: -22 }}>
+              <PixelArt rows={ICON_CLOSE} size={16} />
+            </button>
           </div>
         </div>
       )}
 
-      {/* ── Sharpness meter — visualizes the core mechanic: the image
-             resolves one step sharper with each miss. Ascending bars read
-             as increasing clarity; the active step breathes. ── */}
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 7, height: 24, marginTop: "var(--px-meter-mt)" }}>
-        <span style={{ alignSelf: "center", fontSize: 9, letterSpacing: "1.5px", color: C.creamDim, marginRight: 5 }}>
-          {status === "won" ? "SOLVED" : status === "lost" ? "REVEALED" : "SHARPNESS"}
-        </span>
-        {RES_STEPS.map((_, i) => {
-          const reached = revealed || i <= guessesMade;
-          const isActive = !revealed && i === guessesMade;
-          const fill = status === "won" ? C.green : status === "lost" ? C.coral : C.blue;
-          return (
-            <div
-              key={i}
-              style={{
-                width: 20,
-                height: 8 + i * 3, // 8,11,14,17,20 — ascending = sharper
-                borderRadius: 3,
-                background: reached ? fill : C.line,
-                opacity: reached ? (isActive ? 1 : revealed ? 1 : 0.5) : 0.5,
-                transformOrigin: "bottom",
-                animation: isActive ? "sharpPulse 1.9s ease-in-out infinite" : "none",
-                transition: "background .35s ease, opacity .35s ease",
-              }}
-            />
-          );
-        })}
-      </div>
+      {/* ── Hearts: one per guess. Each miss empties a heart. ── */}
+      {(() => {
+        const left = status === "lost" ? 0 : MAX_GUESSES - guessesMade;
+        const label = status === "won" ? "SOLVED"
+          : status === "lost" ? "OUT OF GUESSES"
+          : `${left} ${left === 1 ? "guess" : "guesses"} left`;
+        return <Hearts left={left} total={MAX_GUESSES} label={label} style={{ marginTop: "calc(var(--px-meter-mt) + 10px)" }} />;
+      })()}
 
       {/* ── Guess rows ── */}
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--px-rows-gap)", margin: "var(--px-rows-m)", width: 316 }}>
         {rows.map((g, i) => {
-          // The next empty row is where the current guess will land — give it
-          // a brighter outline so the eye connects the input to its slot.
+          // The next empty row is where the current guess will land. It gets
+          // the bright "active" border and a blinking cursor, so the eye
+          // connects the input box to its slot.
           const isNextRow = status === "playing" && !g && i === guessesMade;
-          const borderColor = g ? (g.correct ? C.green : g.skipped ? C.blue : C.coral) : isNextRow ? C.creamDim : C.line;
-          const bg = g ? (g.correct ? "rgba(70,196,106,.12)" : g.skipped ? "rgba(59,130,246,.08)" : "rgba(220,80,80,.10)") : "transparent";
-          const icon = g ? (g.correct ? "✓" : g.skipped ? "→" : "✗") : i + 1;
-          const iconColor = g ? (g.correct ? C.green : g.skipped ? C.blue : C.coral) : isNextRow ? C.creamDim : C.line;
+          const borderColor = g?.correct ? C.green : isNextRow ? C.active : C.line;
 
           // Only play entrance animation once per row (tracked in a ref Set)
           const isNewRow = g && !animatedRowIndices.current.has(i);
@@ -1116,18 +1057,23 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
               key={i}
               style={{
                 display: "flex", alignItems: "center", gap: 10,
-                padding: "var(--px-row-py) 12px", borderRadius: 9,
-                border: `1px solid ${borderColor}`,
-                background: bg,
-                opacity: g ? 1 : isNextRow ? 0.85 : 0.4,
+                padding: "var(--px-row-py) 10px",
+                background: C.ink2,
+                border: `3px solid ${borderColor}`,
+                fontFamily: "var(--font-display), monospace",
+                opacity: g || isNextRow ? 1 : 0.55,
                 animation: isNewRow ? "pop .32s cubic-bezier(0.175,0.885,0.32,1.275) both" : "none",
-                transition: "border-color .2s ease, background .2s ease, opacity .2s ease",
               }}
             >
-              <span style={{ color: iconColor, fontWeight: 700, width: 16 }}>{icon}</span>
-              <span style={{ fontSize: 14, textTransform: "lowercase", color: g ? (g.skipped ? C.creamDim : C.cream) : C.line }}>
-                {g ? (g.skipped ? "skipped" : g.text) : "—"}
+              <span style={{ color: C.creamDim, fontSize: 13, width: 12 }}>{i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: g?.skipped ? C.creamDim : C.cream, display: "flex", alignItems: "center", minHeight: 18 }}>
+                {g ? (g.skipped ? "skipped" : g.text) : isNextRow ? <span className="px-cursor" aria-hidden="true" /> : null}
               </span>
+              {g && (g.correct
+                ? <span style={{ ...TAG_STYLE, background: C.green, color: C.onAccent }}>HIT</span>
+                : g.skipped
+                ? <span style={{ ...TAG_STYLE, background: C.ink, color: C.creamDim }}>SKIP</span>
+                : <span style={TAG_STYLE}>MISS</span>)}
             </div>
           );
         })}
@@ -1136,7 +1082,9 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       {/* ── Input or end-game ── */}
       {status === "playing" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--px-input-gap)", width: 316 }}>
-          <div style={{ position: "relative" }}>
+          {/* Text box and GUESS button side by side. alignItems "stretch" makes
+              the button exactly as tall as the box without hard-coding a height. */}
+          <div style={{ position: "relative", display: "flex", alignItems: "stretch", gap: 8 }}>
             <input
               ref={inputRef}
               // Labels the keyboard's return key "go" — a second way to guess
@@ -1154,11 +1102,14 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
               autoCapitalize="none"
               spellCheck={false}
               style={{
-                width: "100%",
+                flex: 1,
+                minWidth: 0, // lets the box shrink instead of pushing GUESS off the edge
                 background: C.ink2,
-                border: `1px solid ${inputFocused ? C.blue : C.line}`,
-                borderRadius: 9,
-                padding: "var(--px-input-py) 14px",
+                // The thick bright border IS the focus indicator here, which is
+                // why the browser outline below can be switched off.
+                border: `3px solid ${inputFocused ? C.active : C.line}`,
+                borderRadius: 0,
+                padding: "var(--px-input-py) 12px",
                 color: C.cream,
                 fontFamily: "var(--font-body), sans-serif",
                 // 16px is the magic number: iPhone browsers auto-zoom into any
@@ -1167,10 +1118,13 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 fontSize: 16,
                 outline: "none",
                 opacity: isSubmitting ? 0.6 : 1,
-                boxShadow: inputFocused ? `0 0 0 3px rgba(${C.blueRGB}, .13)` : "none",
-                transition: "border-color .15s ease, box-shadow .15s ease",
+                transition: "border-color .15s ease",
               }}
             />
+            <button className="pxbtn px-accent" onClick={submit} disabled={isSubmitting}
+              style={{ padding: "0 16px", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: isSubmitting ? "wait" : "pointer", opacity: isSubmitting ? 0.7 : 1 }}>
+              {isSubmitting ? "…" : "GUESS"}
+            </button>
             {suggestions.length > 0 && (
               <div role="listbox" className={dropUp ? "px-sugg-up" : undefined} style={{
                 position: "absolute", left: 0, right: 0, zIndex: 10,
@@ -1180,9 +1134,9 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 // Upward, the list is flipped so the best match sits right next
                 // to the box, where your thumb already is.
                 display: "flex", flexDirection: dropUp ? "column-reverse" : "column",
-                background: C.ink2, border: `1px solid ${C.line}`,
-                borderRadius: 9, overflow: "hidden",
-                boxShadow: "0 6px 24px rgba(0,0,0,.12)",
+                background: C.ink2, border: `3px solid ${C.line}`,
+                borderRadius: 0, overflow: "hidden",
+                boxShadow: `6px 6px 0 ${C.shadow}`,
                 animation: `${dropUp ? "riseIn" : "dropIn"} .14s ease`,
                 maxHeight: listMaxH, overflowY: "auto",
               }}>
@@ -1211,13 +1165,11 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
               Not in the answer list — pick from the suggestions.
             </p>
           )}
-          <button className="pxbtn px-accent" onClick={submit} disabled={isSubmitting}
-            style={{ padding: "var(--px-btn-py) 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 20, cursor: isSubmitting ? "wait" : "pointer", width: "100%", opacity: isSubmitting ? 0.7 : 1 }}>
-            {isSubmitting ? "…" : "GUESS"}
-          </button>
-          {/* SKIP is a costly concession — visually subordinate to GUESS */}
-          <button className="pxbtn px-panel-btn" onClick={skip}
-            style={{ padding: "var(--px-skip-py) 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 12, letterSpacing: "1.5px", cursor: "pointer" }}>
+          {/* SKIP costs a guess, so it is a quiet underlined link rather than a
+              button that competes with GUESS. alignSelf keeps its tap area to
+              the word instead of the full width. */}
+          <button onClick={skip}
+            style={{ alignSelf: "center", marginTop: 4, background: "none", border: "none", padding: "var(--px-skip-py) 12px", color: C.creamDim, textDecoration: "underline", textUnderlineOffset: 3, fontFamily: "var(--font-display), monospace", fontSize: 12, letterSpacing: "1px", cursor: "pointer" }}>
             SKIP
           </button>
         </div>

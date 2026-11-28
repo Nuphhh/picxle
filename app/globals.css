@@ -82,11 +82,11 @@
   --px-pad-top: 28px;
   --px-pad-bottom: 40px;
   --px-canvas: 300px;
-  --px-logo: 46px;
+  --px-logo: 30px;
   --px-head-mb: 18px;
   --px-tagline: block;
   --px-meter-mt: 16px;
-  --px-rows-gap: 7px;
+  --px-rows-gap: 6px;
   --px-rows-m: 12px 0 18px;
   --px-row-py: 9px;
   --px-input-gap: 8px;
@@ -108,11 +108,11 @@
     --px-canvas: clamp(165px, calc(100svh - 476px), 300px); /* svh = SMALL (stable) viewport.
         Must NOT use dvh here: dvh changes as the mobile URL bar slides in/out while you scroll,
         which makes the image visibly resize ("pop-in") on tall phones like the S22 Ultra. */
-    --px-logo: 38px;
+    --px-logo: 26px;
     --px-head-mb: 10px;
     --px-tagline: none;
     --px-meter-mt: 10px;
-    --px-rows-gap: 5px;
+    --px-rows-gap: 6px;
     --px-rows-m: 8px 0 10px;
     --px-row-py: 6px;
     --px-input-gap: 6px;

@@ -1,0 +1,173 @@
+// Small shared pieces of the "Cabinet" arcade look, used by both the game
+// screen (components/PicxleGame.tsx) and the home page (app/page.tsx).
+//
+// Everything here is purely visual: no game logic, no data fetching.
+import type { CSSProperties } from "react";
+import type { ThemeMode } from "@/src/adapters/browser/theme";
+
+// ── Pixel art from text ─────────────────────────────────────────────────────
+// Each string is one row of the picture; "#" is a filled pixel, anything else
+// is empty. Drawing icons this way means you can SEE the icon in the code and
+// tweak it by editing characters, with no image files to manage.
+//
+// shapeRendering="crispEdges" tells the browser not to anti-alias (blur) the
+// edges of the squares, so the pixels stay hard even when scaled up.
+export function PixelArt({ rows, size, color = "currentColor", style }: {
+  rows: string[];
+  size: number;          // rendered width in CSS px (height follows the grid)
+  color?: string;
+  style?: CSSProperties;
+}) {
+  const w = Math.max(...rows.map((r) => r.length));
+  const h = rows.length;
+  // One path made of 1×1 squares is lighter for the browser than many <rect>s.
+  let d = "";
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => { if (ch === "#") d += `M${x} ${y}h1v1h-1z`; });
+  });
+  return (
+    <svg width={size} height={(size * h) / w} viewBox={`0 0 ${w} ${h}`}
+      shapeRendering="crispEdges" aria-hidden="true" focusable="false" style={{ display: "block", ...style }}>
+      <path d={d} fill={color} />
+    </svg>
+  );
+}
+
+const MOON = [
+  "..####...",
+  ".###.....",
+  "###......",
+  "###......",
+  "###......",
+  "###......",
+  "####...##",
+  ".#######.",
+  "..#####..",
+];
+const SUN = [
+  "....#....",
+  ".#.....#.",
+  "...###...",
+  "..#####..",
+  "#.#####.#",
+  "..#####..",
+  "...###...",
+  ".#.....#.",
+  "....#....",
+];
+// "System": half outline, half filled, like the ◐ glyph it replaces.
+const HALF = [
+  "..#####..",
+  ".#...###.",
+  "#....####",
+  "#....####",
+  "#....####",
+  "#....####",
+  "#....####",
+  ".#...###.",
+  "..#####..",
+];
+export const ICON_PERSON = [
+  "...###...",
+  "..#####..",
+  "..#####..",
+  "..#####..",
+  "...###...",
+  ".........",
+  ".#######.",
+  "#########",
+  "#########",
+];
+export const ICON_HELP = [
+  ".#####.",
+  "##...##",
+  ".....##",
+  "...###.",
+  "...##..",
+  ".......",
+  "...##..",
+];
+export const ICON_CLOSE = [
+  "##.....##",
+  "###...###",
+  ".###.###.",
+  "..#####..",
+  "...###...",
+  "..#####..",
+  ".###.###.",
+  "###...###",
+  "##.....##",
+];
+export const ICON_ENLARGE = [
+  "####.####",
+  "##.....##",
+  "#.#...#.#",
+  "#.......#",
+  ".........",
+  "#.......#",
+  "#.#...#.#",
+  "##.....##",
+  "####.####",
+];
+
+/** Theme button icon: a moon in light mode (tap for dark), a sun in dark
+ *  mode, and a half-circle when following the phone's setting. The cycle
+ *  itself (light → dark → system) is unchanged; see src/adapters/browser/theme.ts. */
+export function ThemeIcon({ mode, size = 20 }: { mode: ThemeMode; size?: number }) {
+  return <PixelArt rows={mode === "light" ? MOON : mode === "dark" ? SUN : HALF} size={size} />;
+}
+
+// ── Hearts ──────────────────────────────────────────────────────────────────
+// A 7×6 pixel heart. Same crispEdges trick as above.
+export function PixelHeart({ filled, size = 18 }: { filled: boolean; size?: number }) {
+  return (
+    <svg width={size} height={(size * 6) / 7} viewBox="0 0 7 6" shapeRendering="crispEdges"
+      aria-hidden="true" focusable="false" style={{ display: "block" }}>
+      <path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"
+        fill={filled ? "var(--heart)" : "var(--heart-empty)"}
+        style={{ transition: "fill .3s ease" }} />
+    </svg>
+  );
+}
+
+/** A row of `total` hearts, the first `left` of them full, plus a label.
+ *  Screen readers get one sentence ("3 of 5 guesses left") instead of five
+ *  separate pictures. */
+export function Hearts({ left, total, label, size = 18, style }: {
+  left: number;
+  total: number;
+  label: string;       // visible text, e.g. "3 guesses left"
+  size?: number;
+  style?: CSSProperties;
+}) {
+  return (
+    <div role="img" aria-label={`${left} of ${total} guesses left`}
+      style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, ...style }}>
+      <div style={{ display: "flex", gap: 5 }}>
+        {Array.from({ length: total }, (_, i) => <PixelHeart key={i} filled={i < left} size={size} />)}
+      </div>
+      <span aria-hidden="true" style={{ fontFamily: "var(--font-display), monospace", fontSize: 13, color: "var(--cream)" }}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+// ── Logo ────────────────────────────────────────────────────────────────────
+// One colour with a hard offset shadow, like a sticker on an arcade cabinet.
+export function Logo({ size, shadow, style }: { size: string | number; shadow: number; style?: CSSProperties }) {
+  return (
+    <span style={{
+      fontFamily: "var(--font-display), monospace",
+      fontWeight: 700,
+      fontSize: size,
+      lineHeight: 1,
+      color: "var(--logo)",
+      textShadow: `${shadow}px ${shadow}px 0 var(--logo-shadow)`,
+      display: "inline-block",
+      ...style,
+    }}>
+      PICXLE
+    </span>
+  );
+}
