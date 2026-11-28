@@ -47,12 +47,14 @@ mechanic is **the image resolving as you fail.**
 ## Critical design constraints
 - **LIGHT MODE ONLY for anything you create.** Every Picxle asset — promo
   videos, social clips, screenshots, store listings, mockups, and the
-  backgrounds they sit on — uses the light cream theme. Never build in dark
+  backgrounds they sit on — uses the light "Cabinet" theme (periwinkle
+  `#e8ebff` background, navy `#0b1466` text, cobalt `#2233c4` and arcade
+  yellow `#ffd23f` accents, Silkscreen + Rubik fonts). Never build in dark
   mode, and never switch to dark to "improve contrast".
-  - The token names read **backwards** and this is the trap: `--ink #faf6ef`
-    is the light BACKGROUND and `--cream #1c1208` is the dark TEXT. Taking
+  - The token names read **backwards** and this is the trap: `--ink #e8ebff`
+    is the light BACKGROUND and `--cream #0b1466` is the dark TEXT. Taking
     `--cream` at face value as a background colour produces a dark build.
-  - The theme default is `"system"` (see `lib/theme.js`), which follows the
+  - The theme default is `"system"` (see `src/adapters/browser/theme.ts`), which follows the
     OS. When capturing the live app, force it: set
     `localStorage["picxle-theme"] = "light"` before app code runs and emulate
     `prefers-color-scheme: light`. Leaving it to the default produces a dark
