@@ -46,10 +46,10 @@ await send("Page.enable"); await send("Runtime.enable");
 await send("Page.navigate", { url: "https://picxle.vercel.app/play" });
 await sleep(3500);
 
-// Runs the game's EXACT stage-1 pipeline for one image; returns 64 RGB ints (flattened over cream).
+// Runs the game's EXACT stage-1 pipeline for one image; returns 64 RGB ints (flattened over the card colour).
 function pipelineExpr(src, isFlag) {
   return `(async () => {
-    const CREAM = [237,232,222]; // --ink2 #ede8de, the puzzle card bg
+    const CARD_BG = [255,255,255]; // light --ink2 #ffffff, the puzzle card bg (= CARD_BG in sharp-renderer.ts)
     const RES = 8;
     const img = new Image(); img.crossOrigin = "anonymous";
     await new Promise((ok, err) => { img.onload = ok; img.onerror = () => err(new Error("img load")); img.src = ${JSON.stringify(src)}; });
@@ -71,7 +71,7 @@ function pipelineExpr(src, isFlag) {
     const out = [];
     for (let i = 0; i < RES*RES; i++) {
       const a = d[i*4+3] / 255;
-      for (let c = 0; c < 3; c++) out.push(Math.round(d[i*4+c]*a + CREAM[c]*(1-a)));
+      for (let c = 0; c < 3; c++) out.push(Math.round(d[i*4+c]*a + CARD_BG[c]*(1-a)));
     }
     return out;
   })()`;
