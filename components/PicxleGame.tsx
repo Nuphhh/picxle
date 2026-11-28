@@ -711,16 +711,15 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       `}</style>
 
       {/* ── Header ── */}
-      {/* A three-column grid: buttons | logo | button. Both outer columns are
-          a FIXED 96px (two 44px buttons + an 8px gap), even though the right
-          one only holds one button, so the middle column is centred exactly
-          and the logo centred inside it lines up with the image below.
-          (They used to be "1fr", but 1fr can't shrink below its content: the
-          two left buttons forced the left column wider than the right one,
-          which pushed the logo ~10px right of centre.) The logo size in
-          globals.css (--px-logo) is chosen to fit the middle column. */}
+      {/* Two rows: the buttons, then the logo on a row of its own.
+          The logo used to sit BETWEEN the buttons, which kept it tiny (it had
+          to fit in ~108px) and made it look off-centre: two buttons on the
+          left and one on the right left it 10px from one neighbour and 60px
+          from the other. On its own row it can be big and is plainly centred.
+          Its size and spacing live in globals.css (--px-logo, --px-logo-mt). */}
       <div style={{ marginBottom: "var(--px-head-mb)", width: "min(316px, 100%)" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0, 1fr) 96px", alignItems: "center", gap: 8 }}>
+        {/* space-between pushes the two groups to opposite edges. */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: 8 }}>
             <button
               className="px-icon-btn"
@@ -738,12 +737,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             </button>
           </div>
 
-          <h1 style={{ margin: 0, lineHeight: 1, justifySelf: "center", whiteSpace: "nowrap" }}>
-            <Link href="/" aria-label="Back to Picxle home" style={{ textDecoration: "none", display: "inline-block" }}>
-              <Logo size="var(--px-logo)" shadow={3} />
-            </Link>
-          </h1>
-
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button
               className="px-icon-btn"
@@ -755,6 +748,12 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             </button>
           </div>
         </div>
+
+        <h1 style={{ margin: "var(--px-logo-mt) 0 0", lineHeight: 1, textAlign: "center", whiteSpace: "nowrap" }}>
+          <Link href="/" aria-label="Back to Picxle home" style={{ textDecoration: "none", display: "inline-block" }}>
+            <Logo size="var(--px-logo)" shadow={4} />
+          </Link>
+        </h1>
 
         <p style={{ margin: "8px 0 0", fontSize: 12, color: C.creamDim, letterSpacing: "1px", textAlign: "center", display: "var(--px-tagline)" }}>
           GUESS THE IMAGE · IT SHARPENS AS YOU MISS

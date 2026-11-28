@@ -88,7 +88,8 @@
   --px-pad-top: 28px;
   --px-pad-bottom: 40px;
   --px-canvas: 300px;
-  --px-logo: 24px;  /* fits between the header buttons; see the header grid in PicxleGame */
+  --px-logo: 46px;  /* the logo has its own row under the header buttons */
+  --px-logo-mt: 10px;
   --px-head-mb: 18px;
   --px-tagline: block;
   --px-meter-mt: 16px;
@@ -106,15 +107,18 @@
    calc() is the measured height of everything else, so total ≈ viewport; the
    clamp keeps the image sensible (175–300px). Tall phones still get a near-
    full image; short ones shrink it just enough to fit. */
-@media (max-height: 900px) {
+/* 1000px, not 900: since the logo got its own row the roomy layout needs about
+   960px, and tall phones like a 412x915 Galaxy must get this compact one. */
+@media (max-height: 1000px) {
   :root {
     --px-pad-top: 12px;
     --px-pad-bottom: 14px;
-    --px-canvas: clamp(165px, calc(100vh - 476px), 300px);  /* fallback for old WebViews */
-    --px-canvas: clamp(165px, calc(100svh - 476px), 300px); /* svh = SMALL (stable) viewport.
+    --px-canvas: clamp(165px, calc(100vh - 514px), 300px);  /* fallback for old WebViews */
+    --px-canvas: clamp(165px, calc(100svh - 514px), 300px); /* svh = SMALL (stable) viewport.
         Must NOT use dvh here: dvh changes as the mobile URL bar slides in/out while you scroll,
         which makes the image visibly resize ("pop-in") on tall phones like the S22 Ultra. */
-    --px-logo: 22px;
+    --px-logo: 34px;
+    --px-logo-mt: 4px;
     --px-head-mb: 10px;
     --px-tagline: none;
     --px-meter-mt: 10px;
@@ -125,6 +129,19 @@
     --px-input-py: 10px;
     --px-btn-py: 12px;
     --px-skip-py: 8px;
+  }
+}
+
+/* Very short phones (360x640 and below): a smaller logo and a smaller minimum
+   image so the guess box is still on screen without scrolling. The canvas
+   offset drops by exactly what the logo and padding give back. */
+@media (max-height: 700px) {
+  :root {
+    --px-pad-top: 8px;
+    --px-logo: 26px;
+    --px-logo-mt: 2px;
+    --px-canvas: clamp(134px, calc(100vh - 505px), 300px);
+    --px-canvas: clamp(134px, calc(100svh - 505px), 300px);
   }
 }
 
