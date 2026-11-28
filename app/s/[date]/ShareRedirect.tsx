@@ -10,7 +10,7 @@ export default function ShareRedirect() {
     try { window.location.replace("/play"); } catch {}
   }, []);
   return (
-    <div style={{ minHeight: "100svh", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--ink)", color: "var(--creamDim)", fontFamily: "var(--font-space-mono), monospace", fontSize: 14 }}>
+    <div style={{ minHeight: "100svh", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--ink)", color: "var(--creamDim)", fontFamily: "var(--font-body), sans-serif", fontSize: 14 }}>
       Opening Picxle…
       <a href="/play" style={{ color: "var(--blue)", textDecoration: "none" }}>Play now</a>
     </div>

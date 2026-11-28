@@ -55,6 +55,17 @@ const C = {
   greenRGB: "var(--green-rgb)",
   coralRGB: "var(--coral-rgb)",
   blueRGB:  "var(--blue-rgb)",
+  // Cabinet theme tokens (see globals.css)
+  shadow:     "var(--shadow)",
+  accent:     "var(--accent)",
+  onAccent:   "var(--on-accent)",
+  heart:      "var(--heart)",
+  heartEmpty: "var(--heart-empty)",
+  logo:       "var(--logo)",
+  logoShadow: "var(--logo-shadow)",
+  active:     "var(--active)",
+  tagBg:      "var(--tag-bg)",
+  tagFg:      "var(--tag-fg)",
 };
 
 // The domain names a colour ("green"); the UI decides what that looks like.
@@ -548,7 +559,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
   if (puzzleError) {
     return (
-      <div style={{ background: C.ink, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.creamDim, fontFamily: "var(--font-space-mono), monospace", fontSize: 14 }}>
+      <div style={{ background: C.ink, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.creamDim, fontFamily: "var(--font-body), sans-serif", fontSize: 14 }}>
         No puzzle today — check back tomorrow.
       </div>
     );
@@ -556,17 +567,17 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
   if (showMissedPrompt && yesterdayPuzzle) {
     return (
-      <div className="page-root" style={{ background: `radial-gradient(140% 100% at 50% 0%, ${C.ink2} 0%, ${C.ink} 55%)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", fontFamily: "var(--font-space-mono), monospace" }}>
+      <div className="page-root" style={{ background: `radial-gradient(140% 100% at 50% 0%, ${C.ink2} 0%, ${C.ink} 55%)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", fontFamily: "var(--font-body), sans-serif" }}>
         <style>{`
           .pxbtn{transition:transform .12s ease,background .2s ease,color .2s ease}
           .pxbtn:hover{transform:translateY(-2px)}
           .pxbtn:active{transform:translateY(1px)}
         `}</style>
-        <h1 style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 46, letterSpacing: "-1.5px", margin: "0 0 32px", lineHeight: 1, color: C.cream }}>
+        <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 46, margin: "0 0 32px", lineHeight: 1, color: C.cream }}>
           PIC<span style={{ color: C.blue }}>X</span>LE
         </h1>
         <div style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, padding: "28px 24px", width: "100%", maxWidth: 340, textAlign: "center" }}>
-          <p style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 20, color: C.cream, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
+          <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 20, color: C.cream, margin: "0 0 10px" }}>
             {yesterdayGuesses > 0
               ? "You didn't finish yesterday's puzzle."
               : "You missed yesterday's puzzle."}
@@ -578,13 +589,13 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <button className="pxbtn" onClick={() => { setShowMissedPrompt(false); track("yesterday_opened", { resumed: yesterdayGuesses > 0, guesses_made: yesterdayGuesses }); activatePuzzle(yesterdayPuzzle); }}
-              style={{ background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 16, cursor: "pointer", width: "100%" }}>
+              style={{ background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: "pointer", width: "100%" }}>
               {yesterdayGuesses > 0
                 ? `Resume yesterday's (${yesterdayGuesses}/${MAX_GUESSES})`
                 : "Play yesterday's"}
             </button>
             <button className="pxbtn" onClick={declineYesterday}
-              style={{ background: "transparent", color: C.creamDim, border: `1px solid ${C.line}`, borderRadius: 9, padding: "14px 0", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 14, cursor: "pointer", width: "100%" }}>
+              style={{ background: "transparent", color: C.creamDim, border: `1px solid ${C.line}`, borderRadius: 9, padding: "14px 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 14, cursor: "pointer", width: "100%" }}>
               No thanks — play today&apos;s
             </button>
           </div>
@@ -598,7 +609,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
   if (!puzzle) {
     return (
-      <div style={{ background: C.ink, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.creamDim, fontFamily: "var(--font-space-mono), monospace", fontSize: 13, letterSpacing: "1px" }}>
+      <div style={{ background: C.ink, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.creamDim, fontFamily: "var(--font-body), sans-serif", fontSize: 13, letterSpacing: "1px" }}>
         LOADING…
       </div>
     );
@@ -620,7 +631,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         flexDirection: "column",
         alignItems: "center",
         padding: "var(--px-pad-top) 18px var(--px-pad-bottom)",
-        fontFamily: "var(--font-space-mono), monospace",
+        fontFamily: "var(--font-body), sans-serif",
         color: C.cream,
         animation: "pageIn .35s ease both",
       }}
@@ -746,7 +757,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           {themeGlyph(themeMode)}
         </button>
 
-        <h1 style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: "var(--px-logo)", letterSpacing: "-1.5px", margin: 0, lineHeight: 1, color: C.cream }}>
+        <h1 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: "var(--px-logo)", margin: 0, lineHeight: 1, color: C.cream }}>
           <Link href="/" aria-label="Back to Picxle home" style={{ color: "inherit", textDecoration: "none", display: "inline-block" }}>
             PIC<span style={{ color: C.blue }}>X</span>LE
           </Link>
@@ -785,7 +796,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
         <div onClick={() => setHintOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, animation: "overlayIn .15s ease" }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, padding: "24px 20px", width: "min(90vw, 380px)", maxHeight: "75vh", display: "flex", flexDirection: "column", position: "relative", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
             <button onClick={() => setHintOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: C.line, border: "none", color: C.cream, fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
-            <p style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 18, color: C.cream, marginBottom: 4 }}>{puzzle.category}</p>
+            <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 18, color: C.cream, marginBottom: 4 }}>{puzzle.category}</p>
             <p style={{ fontSize: 11, color: C.creamDim, letterSpacing: "0.5px", marginBottom: 16 }}>Examples from this category — your answer is something like these.</p>
             <div style={{ overflowY: "auto", display: "flex", flexWrap: "wrap", gap: 8 }}>
               {(CATEGORY_HINTS[puzzle.category] ?? []).map((item) => (
@@ -829,7 +840,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 {(() => {
                   const { text, tone } = resultMessage(progress);
                   const color = TONE_COLOR[tone];
-                  return <p style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 20, color, margin: 0, letterSpacing: "-0.5px" }}>{text}</p>;
+                  return <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 20, color, margin: 0 }}>{text}</p>;
                 })()}
               </div>
 
@@ -843,7 +854,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       { label: "BEST",   value: playerStreak.max },
                     ].map(({ label, value }) => (
                       <div key={label} style={{ flex: 1, textAlign: "center", background: C.ink, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 4px" }}>
-                        <div style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
+                        <div style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
                         <div style={{ fontSize: 9, letterSpacing: "1px", color: C.creamDim, marginTop: 4 }}>{label}</div>
                       </div>
                     ))}
@@ -890,7 +901,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 </p>
 
                 <button className="pxbtn" onClick={shareGrid}
-                  style={{ marginTop: 16, width: "100%", background: copied ? C.green : C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 0", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 16, cursor: "pointer" }}>
+                  style={{ marginTop: 16, width: "100%", background: copied ? C.green : C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: "pointer" }}>
                   {/* Always "share" — that's the intent. Copying is just how it's done on a
     desktop, and the COPIED confirmation says so after the fact. */}
 {copied ? "COPIED ✓" : "SHARE RESULT"}
@@ -907,7 +918,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           <div onClick={(e) => e.stopPropagation()} style={{ background: C.ink2, border: `1px solid ${C.line}`, borderRadius: 16, width: "min(90vw, 380px)", maxHeight: "90vh", overflowY: "auto", position: "relative", animation: "modalIn .22s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
             <button onClick={() => setHelpOpen(false)} aria-label="Close" style={{ position: "absolute", top: 12, right: 12, width: 28, height: 28, borderRadius: "50%", background: C.line, border: "none", color: C.cream, fontSize: 18, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>×</button>
             <div style={{ padding: "24px 22px 22px" }}>
-              <h2 style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 22, color: C.cream, margin: "0 0 6px", letterSpacing: "-0.5px" }}>How to play</h2>
+              <h2 style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, margin: "0 0 6px" }}>How to play</h2>
               <p style={{ fontSize: 13, color: C.creamDim, margin: "0 0 18px", lineHeight: 1.6 }}>Guess the daily image before it comes into focus.</p>
               <ol style={{ margin: 0, paddingLeft: 20, color: C.cream, fontSize: 14, lineHeight: 1.7 }}>
                 <li style={{ marginBottom: 8 }}>A new <strong>pixelated image</strong> appears each day — blocky and hard to make out.</li>
@@ -917,7 +928,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 <li><strong>Share</strong> your emoji result and keep your streak going.</li>
               </ol>
               <p style={{ fontSize: 12, color: C.creamDim, textAlign: "center", margin: "18px 0 0", letterSpacing: "0.3px" }}>🟩 correct &nbsp;·&nbsp; 🟥 wrong &nbsp;·&nbsp; ⬜ skipped</p>
-              <button onClick={() => setHelpOpen(false)} className="pxbtn" style={{ marginTop: 20, width: "100%", background: C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 0", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 15, cursor: "pointer" }}>Got it</button>
+              <button onClick={() => setHelpOpen(false)} className="pxbtn" style={{ marginTop: 20, width: "100%", background: C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 15, cursor: "pointer" }}>Got it</button>
             </div>
           </div>
         </div>
@@ -937,7 +948,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                   </svg>
                 </div>
                 <div>
-                  <p style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 18, color: C.cream, margin: 0, letterSpacing: "-0.5px" }}>Guest</p>
+                  <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 18, color: C.cream, margin: 0 }}>Guest</p>
                   <p style={{ fontSize: 11, color: C.creamDim, margin: 0, letterSpacing: "0.5px" }}>anonymous player</p>
                 </div>
               </div>
@@ -952,7 +963,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                       { label: "BEST STREAK",  value: playerStreak.max },
                     ].map(({ label, value }) => (
                       <div key={label} style={{ flex: 1, textAlign: "center", background: C.ink, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 4px" }}>
-                        <div style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
+                        <div style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 22, color: C.cream, lineHeight: 1 }}>{value}</div>
                         <div style={{ fontSize: 9, letterSpacing: "1px", color: C.creamDim, marginTop: 4 }}>{label}</div>
                       </div>
                     ))}
@@ -1156,7 +1167,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 borderRadius: 9,
                 padding: "var(--px-input-py) 14px",
                 color: C.cream,
-                fontFamily: "var(--font-space-mono), monospace",
+                fontFamily: "var(--font-body), sans-serif",
                 // 16px is the magic number: iPhone browsers auto-zoom into any
                 // text box smaller than 16px when you tap it, and the zoomed
                 // page then slides left/right under your thumb.
@@ -1208,12 +1219,12 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             </p>
           )}
           <button className="pxbtn" onClick={submit} disabled={isSubmitting}
-            style={{ background: C.blue, color: "#fff", border: "none", borderRadius: 9, padding: "var(--px-btn-py) 0", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 20, cursor: isSubmitting ? "wait" : "pointer", width: "100%", opacity: isSubmitting ? 0.7 : 1 }}>
+            style={{ background: C.blue, color: "#fff", border: "none", borderRadius: 9, padding: "var(--px-btn-py) 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 20, cursor: isSubmitting ? "wait" : "pointer", width: "100%", opacity: isSubmitting ? 0.7 : 1 }}>
             {isSubmitting ? "…" : "GUESS"}
           </button>
           {/* SKIP is a costly concession — visually subordinate to GUESS */}
           <button className="pxbtn" onClick={skip}
-            style={{ background: "transparent", color: C.coral, border: `1px solid ${C.line}`, borderRadius: 9, padding: "var(--px-skip-py) 0", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 12, letterSpacing: "1.5px", cursor: "pointer" }}>
+            style={{ background: "transparent", color: C.coral, border: `1px solid ${C.line}`, borderRadius: 9, padding: "var(--px-skip-py) 0", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 12, letterSpacing: "1.5px", cursor: "pointer" }}>
             SKIP
           </button>
         </div>
@@ -1223,7 +1234,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             const { text, tone } = resultMessage(progress);
             const color = TONE_COLOR[tone];
             return (
-              <p style={{ fontFamily: "var(--font-bricolage), sans-serif", fontWeight: 800, fontSize: 28, margin: "0 0 4px", color, letterSpacing: "-0.5px" }}>
+              <p style={{ fontFamily: "var(--font-display), monospace", fontWeight: 800, fontSize: 28, margin: "0 0 4px", color }}>
                 {text}
               </p>
             );
@@ -1234,14 +1245,14 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
               : "fetching answer…"}
           </p>
           <button className="pxbtn" onClick={shareGrid}
-            style={{ background: copied ? C.green : C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 26px", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 16, cursor: "pointer" }}>
+            style={{ background: copied ? C.green : C.blue, color: C.ink, border: "none", borderRadius: 9, padding: "12px 26px", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: "pointer" }}>
             {/* Always "share" — that's the intent. Copying is just how it's done on a
     desktop, and the COPIED confirmation says so after the fact. */}
 {copied ? "COPIED ✓" : "SHARE RESULT"}
           </button>
           {isYesterdaysPuzzle ? (
             <button className="pxbtn" onClick={switchToToday}
-              style={{ marginTop: 20, background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 16, cursor: "pointer", width: "100%" }}>
+              style={{ marginTop: 20, background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: "pointer", width: "100%" }}>
               Play today&apos;s puzzle →
             </button>
           ) : (
@@ -1252,7 +1263,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                   actually want more is right after a win. */}
               {yesterdayUnfinished && (
                 <button className="pxbtn" onClick={switchToYesterday}
-                  style={{ marginTop: 20, background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 16, cursor: "pointer", width: "100%" }}>
+                  style={{ marginTop: 20, background: C.cream, color: C.ink, border: "none", borderRadius: 9, padding: "14px 0", fontWeight: 800, fontFamily: "var(--font-display), monospace", fontSize: 16, cursor: "pointer", width: "100%" }}>
                   {yesterdaySoFar > 0
                     ? `Resume yesterday's (${yesterdaySoFar}/${MAX_GUESSES}) →`
                     : "Play yesterday's puzzle →"}
@@ -1262,7 +1273,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                 <p style={{ fontSize: 10, color: C.creamDim, letterSpacing: "2px", margin: 0 }}>
                   NEXT PICXLE IN
                 </p>
-                <p style={{ fontFamily: "var(--font-space-mono), monospace", fontSize: 28, fontWeight: 700, color: C.cream, margin: 0, letterSpacing: "4px", lineHeight: 1 }}>
+                <p style={{ fontFamily: "var(--font-body), sans-serif", fontSize: 28, fontWeight: 700, color: C.cream, margin: 0, letterSpacing: "4px", lineHeight: 1 }}>
                   {countdown}
                 </p>
               </div>
@@ -1271,7 +1282,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
           {stats && (
             <button className="pxbtn" onClick={() => setStatsOpen(true)}
-              style={{ marginTop: 16, background: "transparent", color: C.creamDim, border: `1px solid ${C.line}`, borderRadius: 9, padding: "14px 26px", fontWeight: 700, fontFamily: "var(--font-bricolage), sans-serif", fontSize: 14, cursor: "pointer", width: "100%" }}>
+              style={{ marginTop: 16, background: "transparent", color: C.creamDim, border: `1px solid ${C.line}`, borderRadius: 9, padding: "14px 26px", fontWeight: 700, fontFamily: "var(--font-display), monospace", fontSize: 14, cursor: "pointer", width: "100%" }}>
               STATS
             </button>
           )}

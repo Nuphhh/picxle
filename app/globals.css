@@ -8,41 +8,70 @@
    before the first paint, so these resolve to the right theme immediately —
    no flash on load, even before React hydrates. :root is the light theme;
    [data-theme="dark"] overrides it. RGB channel vars exist for the few spots
-   that compose a translucent colour with rgba(). */
+   that compose a translucent colour with rgba().
+
+   "Cabinet" arcade palette. Heads-up, the names read BACKWARDS (kept so the
+   existing code didn't need touching): --ink is the page BACKGROUND and
+   --cream is the TEXT colour. --ink2 is raised panels/modals. */
 :root {
-  --ink: #faf6ef;
-  --ink2: #ede8de;
-  --cream: #1c1208;
-  --creamDim: #7a6548;
-  --coral: #c23b3b;
-  --green: #16a34a;
-  --blue: #3b82f6;
-  --line: #d4c4b0;
+  --ink: #e8ebff;       /* page background (pale periwinkle) */
+  --ink2: #ffffff;      /* panels, guess rows, modals, chips */
+  --cream: #0b1466;     /* main text (deep navy) */
+  --creamDim: #4b5596;  /* muted text */
+  --coral: #d62f4c;     /* wrong guess / errors */
+  --green: #16a34a;     /* correct guess */
+  --blue: #2233c4;      /* cobalt brand colour */
+  --line: #0b1466;      /* borders, image frame */
 
+  /* New Cabinet tokens */
+  --shadow: #0b1466;      /* hard offset "block" shadows */
+  --accent: #ffd23f;      /* yellow arcade buttons */
+  --on-accent: #0b1466;   /* text/icons sitting on --accent */
+  --heart: #d62f4c;       /* guesses remaining */
+  --heart-empty: #c3c8ec; /* guesses used */
+  --logo: #2233c4;
+  --logo-shadow: #ffd23f;
+  --active: #2233c4;      /* current guess row border + cursor */
+  --tag-bg: #0b1466;      /* "Hard", "Miss" tags */
+  --tag-fg: #ffd23f;
+
+  /* Same colours as above, split into R, G, B so rgba() can add transparency */
   --green-rgb: 22, 163, 74;
-  --coral-rgb: 194, 59, 59;
-  --blue-rgb: 59, 130, 246;
-  --cream-rgb: 28, 18, 8;
+  --coral-rgb: 214, 47, 76;
+  --blue-rgb: 34, 51, 196;
+  --cream-rgb: 11, 20, 102;
 
-  --flash: rgba(250, 246, 239, 0.6);
+  --flash: rgba(232, 235, 255, 0.6);
 }
 
 [data-theme="dark"] {
-  --ink: #17130d;
-  --ink2: #221b12;
-  --cream: #f4ead7;
-  --creamDim: #cdbfa6;
-  --coral: #e05252;
+  --ink: #0a0f3d;
+  --ink2: #141c66;
+  --cream: #ffffff;
+  --creamDim: #a9b1ee;
+  --coral: #ff5a6e;
   --green: #46c46a;
-  --blue: #3b82f6;
-  --line: #3a3024;
+  --blue: #3446e0;
+  --line: #3446e0;
+
+  /* Shadows are bright cobalt, not black: black vanishes on navy. */
+  --shadow: #3446e0;
+  --accent: #ffd23f;
+  --on-accent: #0a0f3d;
+  --heart: #ff5a6e;
+  --heart-empty: #263080;
+  --logo: #ffd23f;
+  --logo-shadow: #3446e0;
+  --active: #ffd23f;
+  --tag-bg: #ffd23f;
+  --tag-fg: #0a0f3d;
 
   --green-rgb: 70, 196, 106;
-  --coral-rgb: 224, 82, 82;
-  --blue-rgb: 59, 130, 246;
-  --cream-rgb: 244, 234, 215;
+  --coral-rgb: 255, 90, 110;
+  --blue-rgb: 52, 70, 224;
+  --cream-rgb: 255, 255, 255;
 
-  --flash: rgba(244, 234, 215, 0.22);
+  --flash: rgba(255, 255, 255, 0.22);
 }
 
 /* Responsive layout tokens for the game. Defaults are the roomy large-screen

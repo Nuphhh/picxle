@@ -1,23 +1,26 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Bricolage_Grotesque, Space_Mono } from "next/font/google";
+import { Silkscreen, Rubik } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
 import ThemeSync from "@/components/ThemeSync";
 
 // Next.js loads these fonts at build time and serves them from your own domain —
 // no Google tracking, no layout shift, faster than a <link> tag in the HTML.
-const bricolage = Bricolage_Grotesque({
+
+// Display font: a pixel font for the logo, buttons, tags and guess rows.
+const silkscreen = Silkscreen({
   subsets: ["latin"],
-  weight: ["600", "800"],
-  variable: "--font-bricolage", // available as a CSS variable in every component
+  weight: ["400", "700"],
+  variable: "--font-display", // available as a CSS variable in every component
   display: "swap",
 });
 
-const spaceMono = Space_Mono({
+// Body font: a clean rounded sans for sentences, the input and help text.
+// Rubik is a "variable" font (one file covers every weight), so no weight list.
+const rubik = Rubik({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-space-mono",
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -56,11 +59,11 @@ export const metadata: Metadata = {
 // Also paints the background colour immediately. Tiny and dependency-free.
 // t is "light" | "dark" | "system" (or absent = system). "system"/absent follow
 // the OS via prefers-color-scheme. Runs before paint so there's no flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('picxle-theme');var d=t==='dark'?true:t==='light'?false:window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.backgroundColor=d?'#17130d':'#faf6ef';}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('picxle-theme');var d=t==='dark'?true:t==='light'?false:window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.backgroundColor=d?'#0a0f3d':'#e8ebff';}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${spaceMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${silkscreen.variable} ${rubik.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <ThemeSync />

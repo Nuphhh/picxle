@@ -54,7 +54,7 @@ export default function LandingPage() {
       alignItems: "center",
       justifyContent: "center",
       padding: "60px 24px 52px",
-      fontFamily: "var(--font-space-mono), monospace",
+      fontFamily: "var(--font-body), sans-serif",
       color: C.cream,
       position: "relative",
     }}>
@@ -104,10 +104,9 @@ export default function LandingPage() {
 
       {/* Logo */}
       <h1 style={{
-        fontFamily: "var(--font-bricolage), sans-serif",
+        fontFamily: "var(--font-display), monospace",
         fontWeight: 800,
         fontSize: "clamp(52px, 14vw, 96px)",
-        letterSpacing: "-2px",
         margin: "0 0 10px",
         lineHeight: 1,
         color: C.cream,
@@ -181,13 +180,12 @@ export default function LandingPage() {
         borderRadius: 10,
         background: C.cream,
         color: C.ink,
-        fontFamily: "var(--font-bricolage), sans-serif",
+        fontFamily: "var(--font-display), monospace",
         fontWeight: 800,
         fontSize: 18,
         textDecoration: "none",
         width: "100%",
         maxWidth: 300,
-        letterSpacing: "-0.5px",
         animation: "fadeUp .35s .54s ease both",
       }}>
         Play today&apos;s puzzle
@@ -213,13 +211,12 @@ export default function LandingPage() {
             background: "transparent",
             border: `1px solid ${C.line}`,
             color: C.creamDim,
-            fontFamily: "var(--font-bricolage), sans-serif",
+            fontFamily: "var(--font-display), monospace",
             fontWeight: 700,
             fontSize: 14,
             textDecoration: "none",
             width: "100%",
             maxWidth: 300,
-            letterSpacing: "-0.2px",
             animation: "fadeUp .35s .58s ease both",
           }}
         >
