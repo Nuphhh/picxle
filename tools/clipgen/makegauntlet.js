@@ -35,7 +35,7 @@ import {
 import {
   HERE, TMP, OUT, rel, ff,
   RES_STEPS, exactStageImages, sharpImage, loadImage,
-  drawtext, frame, footerText, endCardFrame, endCardText, frameStddev,
+  drawtext, loadFont, frame, footerText, endCardFrame, endCardText, frameStddev,
 } from "./makeclip.js";
 
 const BUFFER_API = "https://api.buffer.com";
@@ -157,6 +157,14 @@ function caption(subjects) {
 // the two formats read as the same product. The bar row is REPURPOSED: on the daily it
 // means "how sharp is the image", here it means "which of the five are you on". Same
 // visual language, and it is the only progress cue a viewer needs.
+// Shrink `size` until `text` fits in `maxW` px. Silkscreen is a wide pixel font, so a
+// long answer ("the great wave off kanagawa") would otherwise run off the frame.
+// opentype measures the font file; ffmpeg draws a few % wider, hence the 1.08.
+function fitSize(text, size, maxW) {
+  const w = loadFont(FONT.display).getAdvanceWidth(text, size) * 1.08;
+  return w <= maxW ? size : Math.floor(size * maxW / w);
+}
+
 function buildBeats({ subjects, frames, endFile }) {
   const big = VIDEO.height > 1500;
   const footer = footerText(VIDEO, LAYOUT);
@@ -173,7 +181,7 @@ function buildBeats({ subjects, frames, endFile }) {
     font: FONT.mono, size: big ? 34 : 26, colour: COLOUR.blue, y: String(LAYOUT.categoryY),
   });
   const answerText = (s) => drawtext({
-    text: pretty(s.answer), font: FONT.display, size: big ? 58 : 42,
+    text: pretty(s.answer), font: FONT.display, size: fitSize(pretty(s.answer), big ? 58 : 42, VIDEO.width - 160),
     colour: COLOUR.green, y: String(LAYOUT.categoryY - 8),
   });
   const counter = (i) => drawtext({

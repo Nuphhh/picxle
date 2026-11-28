@@ -290,8 +290,14 @@ async function answersSlide(picks, file) {
     .composite(comps).png().toFile(base);
 
   const textX = LEFT + THUMB + 40;
+  // Shrink long answers to fit the space right of the thumbnail. Silkscreen is a wide
+  // pixel font; opentype measures the file, ffmpeg draws a few % wider (the 1.08).
+  const fit = (text, size, maxW = W - textX - 48) => {
+    const w = loadFont(FONT.display).getAdvanceWidth(text, size) * 1.08;
+    return w <= maxW ? size : Math.floor(size * maxW / w);
+  };
   const rows = picks.flatMap((p, i) => [
-    drawtext({ text: `${i + 1}. ${pretty(p.answer)}`, font: FONT.display, size: 52, colour: COLOUR.text, x: String(textX), y: String(TOP + i * ROW_H + 20) }),
+    drawtext({ text: `${i + 1}. ${pretty(p.answer)}`, font: FONT.display, size: fit(`${i + 1}. ${pretty(p.answer)}`, 52), colour: COLOUR.text, x: String(textX), y: String(TOP + i * ROW_H + 20) }),
     drawtext({ text: String(p.category || "").toUpperCase(), font: FONT.mono, size: 26, colour: COLOUR.textDim, x: String(textX), y: String(TOP + i * ROW_H + 84) }),
   ]);
   burnText(base, file, [
