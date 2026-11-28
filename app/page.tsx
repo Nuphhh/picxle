@@ -48,7 +48,7 @@ export default function LandingPage() {
 
   return (
     <div className="page-root" style={{
-      background: `radial-gradient(140% 100% at 50% 0%, ${C.ink2} 0%, ${C.ink} 60%)`,
+      background: C.ink,
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
@@ -67,14 +67,6 @@ export default function LandingPage() {
           from { opacity: 0; transform: translateY(10px) }
           to   { opacity: 1; transform: translateY(0) }
         }
-        .cta-link {
-          transition: transform .15s ease, box-shadow .2s ease !important;
-        }
-        .cta-link:hover {
-          transform: translateY(-3px) !important;
-          box-shadow: 0 10px 28px -8px rgba(0,0,0,.25) !important;
-        }
-        .cta-link:active { transform: translateY(0) !important; }
         .lp-theme-btn {
           transition: border-color .15s ease, color .15s ease;
         }
@@ -173,13 +165,10 @@ export default function LandingPage() {
       </p>
 
       {/* CTA */}
-      <Link href="/play" className="cta-link" onClick={() => track("play_clicked")} style={{
+      <Link href="/play" className="pxbtn px-accent" onClick={() => track("play_clicked")} style={{
         display: "block",
         textAlign: "center",
         padding: "17px 0",
-        borderRadius: 10,
-        background: C.cream,
-        color: C.ink,
         fontFamily: "var(--font-display), monospace",
         fontWeight: 800,
         fontSize: 18,
@@ -198,19 +187,15 @@ export default function LandingPage() {
           href={PLAY_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="cta-link"
+          className="pxbtn px-panel-btn"
           onClick={() => track("play_store_clicked", { from: "landing" })}
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             gap: 9,
-            marginTop: 12,
+            marginTop: 18,
             padding: "13px 0",
-            borderRadius: 10,
-            background: "transparent",
-            border: `1px solid ${C.line}`,
-            color: C.creamDim,
             fontFamily: "var(--font-display), monospace",
             fontWeight: 700,
             fontSize: 14,

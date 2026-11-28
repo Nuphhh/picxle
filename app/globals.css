@@ -136,3 +136,81 @@ body {
   min-height: 100vh;
   min-height: 100svh;
 }
+
+/* ── Cabinet shapes ───────────────────────────────────────────────────────
+   Square corners, thick borders and HARD shadows (no blur) are what make it
+   read as an arcade cabinet. They live here as classes rather than inline
+   styles because :active and :focus-visible can't be written inline.
+   Note: an inline `style` beats a class, so components must NOT set
+   border / box-shadow / border-radius inline on these, or the press effect
+   below stops working. */
+
+/* Main buttons. The shadow sits 6px under the button like a key's side;
+   pressing slides the button 4px down into it, so it feels physically
+   pushed. */
+.pxbtn {
+  border: 3px solid var(--line);
+  border-radius: 0;
+  box-shadow: 0 6px 0 var(--shadow);
+  transition: transform .07s ease, box-shadow .07s ease, background .2s ease, color .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pxbtn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--shadow);
+}
+
+/* Yellow arcade colouring for primary actions. */
+.px-accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* Secondary actions: same shape, panel colour. */
+.px-panel-btn {
+  background: var(--ink2);
+  color: var(--cream);
+}
+
+/* Small square icon buttons (profile, help, theme, close, enlarge).
+   44×44 is the smallest size a thumb hits reliably. */
+.px-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 3px solid var(--line);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--shadow);
+  cursor: pointer;
+  transition: transform .07s ease, box-shadow .07s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.px-icon-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+/* Raised panels: modals, cards. */
+.px-panel {
+  background: var(--ink2);
+  border: 3px solid var(--line);
+  border-radius: 0;
+  box-shadow: 10px 10px 0 var(--shadow);
+}
+
+/* Keyboard focus. :focus-visible only shows for keyboard (Tab) focus, not
+   taps, so it never flashes on phones but is always there for keyboard
+   users. --active is cobalt in light and yellow in dark: both stand out
+   against their background. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[role="option"]:focus-visible {
+  outline: 3px solid var(--active);
+  outline-offset: 3px;
+}
