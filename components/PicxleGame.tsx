@@ -789,12 +789,6 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
           from { opacity: 0; transform: translateY(10px) }
           to   { opacity: 1; transform: translateY(0) }
         }
-        /* Blinking block cursor in the current guess row. steps(1) makes it
-           snap on/off like an old terminal rather than fading. */
-        @keyframes blink { 50% { opacity: 0 } }
-        .px-cursor { display: inline-block; width: 10px; height: 18px; background: var(--active); animation: blink 1s steps(1) infinite; }
-        /* People who have asked their phone for less motion get a steady cursor. */
-        @media (prefers-reduced-motion: reduce) { .px-cursor { animation: none; } }
         /* .pxbtn and the other button shapes live in globals.css */
         input::placeholder { color: ${C.creamDim}; opacity: .6 }
         @keyframes riseIn {
@@ -1188,7 +1182,11 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
 
       {/* ── Hearts: one per guess. Each miss empties a heart. ── */}
       {(() => {
-        const left = status === "lost" ? 0 : MAX_GUESSES - guessesMade;
+        // A heart is a life: only a miss or a skip costs one. Counting every
+        // guess (guessesMade) also took a heart for the winning guess, so
+        // solving on guess 2 showed 3 hearts instead of 4.
+        const misses = guesses.filter((g) => !g.correct).length;
+        const left = status === "lost" ? 0 : MAX_GUESSES - misses;
         const label = status === "won" ? "SOLVED"
           : status === "lost" ? "OUT OF GUESSES"
           : `${left} ${left === 1 ? "guess" : "guesses"} left`;
@@ -1204,8 +1202,8 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--px-rows-gap)", margin: "var(--px-rows-m)", width: 316 }}>
         {rows.map((g, i) => {
           // The next empty row is where the current guess will land. It gets
-          // the bright "active" border and a blinking cursor, so the eye
-          // connects the input box to its slot.
+          // the bright "active" border, so the eye connects the input box to
+          // its slot.
           const isNextRow = status === "playing" && !g && i === guessesMade;
           const borderColor = g?.correct ? C.green : isNextRow ? C.active : C.line;
 
@@ -1236,7 +1234,10 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
             >
               <span style={{ color: C.creamDim, fontSize: 13, width: 12 }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: g?.skipped ? C.creamDim : C.cream, display: "flex", alignItems: "center", minHeight: 18 }}>
-                {g ? (g.skipped ? "skipped" : g.text) : isNextRow ? <span className="px-cursor" aria-hidden="true" /> : null}
+                {/* No cursor here: the only blinking cursor is the real one in the
+                    text box below, where the typing actually happens. The bright
+                    border alone marks which row the guess will land in. */}
+                {g ? (g.skipped ? "skipped" : g.text) : null}
               </span>
               {/* px-stamp: the new row's tag thumps down like a rubber stamp. */}
               {g && (g.correct
