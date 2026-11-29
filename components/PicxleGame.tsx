@@ -106,6 +106,17 @@ const STAT_BOX = { flex: 1, textAlign: "center", background: C.ink, border: `3px
 const STAT_VALUE = { fontFamily: "var(--font-display), monospace", fontWeight: 700, fontSize: 20, color: C.cream, lineHeight: 1 } as const;
 const STAT_LABEL = { fontSize: 9, fontWeight: 600, letterSpacing: "1px", color: C.creamDim, marginTop: 6 } as const;
 
+// Silkscreen's "%" glyph is a squashed blob that reads like a "Z" ("67Z"), so
+// the number stays pixel-font and only the % sign switches to Rubik.
+function Pct({ value }: { value: number }) {
+  return (
+    <>
+      {value}
+      <span style={{ fontFamily: "var(--font-body), sans-serif", fontSize: "0.8em", marginLeft: 1 }}>%</span>
+    </>
+  );
+}
+
 // Small headings inside pop-ups ("GUESS DISTRIBUTION").
 const MODAL_LABEL = { fontFamily: "var(--font-display), monospace", fontSize: 11, letterSpacing: "1px", color: C.creamDim, margin: "0 0 10px", textAlign: "center" } as const;
 
@@ -926,7 +937,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                   <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
                     {[
                       { label: "PLAYED", value: playerStreak.played },
-                      { label: "WIN %",  value: `${playerStreak.winPct}%` },
+                      { label: "WIN %",  value: <Pct value={playerStreak.winPct} /> },
                       { label: "STREAK", value: streakShown }, // counts up after a finish
                       { label: "BEST",   value: playerStreak.max },
                     ].map(({ label, value }) => (
@@ -1043,7 +1054,7 @@ export default function PicxleGame({ deps = browserGameDeps }: { deps?: GameDeps
                   <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
                     {[
                       { label: "PLAYED",       value: playerStreak.played },
-                      { label: "WIN %",        value: `${playerStreak.winPct}%` },
+                      { label: "WIN %",        value: <Pct value={playerStreak.winPct} /> },
                       { label: "STREAK",       value: playerStreak.current },
                       { label: "BEST",         value: playerStreak.max }, // same label as the stats pop-up; "BEST STREAK" wrapped onto two lines
                     ].map(({ label, value }) => (
