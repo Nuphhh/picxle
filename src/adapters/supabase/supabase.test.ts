@@ -62,14 +62,32 @@ describe("supabasePuzzleRepository", () => {
   };
 
   it("asks only for summary columns and renames them", async () => {
-    const { rest, paths } = fakeSupabase([row]);
+    const { rest, paths } = fakeSupabase([{ ...row, theme: "christmas" }]);
     expect(await supabasePuzzleRepository(rest).summaryByDate("2026-11-25")).toEqual({
       id: "p1",
       date: "2026-11-25",
       category: "Flag",
       license: "PD",
+      theme: "christmas",
     });
-    expect(paths()).toEqual(["puzzles?puzzle_date=eq.2026-11-25&select=id,puzzle_date,category,license"]);
+    expect(paths()).toEqual(["puzzles?puzzle_date=eq.2026-11-25&select=id,puzzle_date,category,license,theme"]);
+  });
+
+  it("still finds the puzzle (theme null) before the theme column exists", async () => {
+    // First request (with theme) fails the way PostgREST does for an unknown
+    // column; the retry without it succeeds.
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(decodeURIComponent(url));
+      return url.includes("theme")
+        ? Response.json({ code: "42703", message: "column puzzles.theme does not exist" }, { status: 400 })
+        : Response.json([row]);
+    }) as typeof fetch;
+    const repo = supabasePuzzleRepository(supabaseRest(ENV, fetchImpl));
+    expect(await repo.summaryByDate("2026-11-25")).toEqual({
+      id: "p1", date: "2026-11-25", category: "Flag", license: "PD", theme: null,
+    });
+    expect(urls).toHaveLength(2);
   });
 
   it("returns null when there's no row — or Supabase sends an error object", async () => {

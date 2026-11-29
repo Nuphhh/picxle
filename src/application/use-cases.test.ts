@@ -132,7 +132,7 @@ describe("revealAnswer", () => {
 describe("daily puzzle", () => {
   it("finds today's and yesterday's by the UTC date", async () => {
     const deps = testDeps();
-    expect(await todaysPuzzle(deps)).toEqual({ id: TODAY.id, date: TODAY.date, category: "Flag", license: "PD" });
+    expect(await todaysPuzzle(deps)).toEqual({ id: TODAY.id, date: TODAY.date, category: "Flag", license: "PD", theme: null });
     expect((await yesterdaysPuzzle(deps))?.id).toBe(YESTERDAY.id);
   });
 

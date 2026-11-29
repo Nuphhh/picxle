@@ -10,6 +10,9 @@ export interface PuzzleSummary {
   date: IsoDay;
   category: string;
   license: string | null;
+  /** Seasonal look for this puzzle ("christmas"), or null for the normal
+   *  Cabinet theme. Safe to send: it says no more than the countdown does. */
+  theme: string | null;
 }
 
 /** Server-only: what's needed to show the answer once allowed. */

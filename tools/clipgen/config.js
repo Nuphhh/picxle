@@ -23,24 +23,76 @@ export const GIF = {
   scale: 600,      // final GIF is 600x600 — bigger balloons the file size
 };
 
-// Brand palette — the app's DEFAULT (light) theme, straight from app/globals.css.
+// Brand palette: the app's LIGHT "Cabinet" theme, straight from app/globals.css.
+// Marketing is always light mode (see CLAUDE.md).
 //
 // The variable names read backwards: --ink is the light BACKGROUND and --cream is
-// the dark TEXT, because the light theme is the default. Taking them at face value
-// gives you an inverted, off-brand card.
+// the dark TEXT. Taking them at face value gives you an inverted, off-brand card.
 export const COLOUR = {
-  bg: "#faf6ef",        // --ink   : the page background
-  panel: "#ede8de",     // --ink2  : raised surface behind the image
-  text: "#1c1208",      // --cream : body/headline text
-  textDim: "#7a6548",   // --creamDim
-  blue: "#3b82f6",      // --blue  : the X in the wordmark, and the accent
-  green: "#16a34a",     // --green
-  coral: "#c23b3b",     // --coral
-  line: "#d4c4b0",      // --line
+  bg: "#e8ebff",        // --ink      : periwinkle page background
+  panel: "#ffffff",     // --ink2     : raised surface (card) behind the image
+  text: "#0b1466",      // --cream    : navy body/headline text
+  textDim: "#4b5596",   // --creamDim
+  blue: "#2233c4",      // --blue     : cobalt; the X in the wordmark, and the accent
+  green: "#0f7a36",     // --green
+  coral: "#d62f4c",     // --coral
+  line: "#0b1466",      // --line     : navy borders (also the empty SHARPNESS bars)
+  accent: "#ffd23f",    // --accent   : arcade yellow (the logo's hard shadow)
+  onAccent: "#0b1466",  // --on-accent: text on an accent fill (the "12x12" tag)
+  shadow: "#0b1466",    // --shadow   : the card's hard shadow
+  heart: "#d62f4c",     // --heart
+  heartEmpty: "#c3c8ec",// --heart-empty
+  logo: "#2233c4",      // end-card wordmark...
+  logoShadow: "#ffd23f",// ...and its hard shadow
+  pill: "#2233c4",      // end-card URL button face
+  pillText: "#e8ebff",  // ...and its text
+  stripes: null,        // Snow day only: [red, white] candy cane in place of the card shadow
+  snow: null,           // Snow day only: colour of the flakes scattered on the background
 };
 
+// "Snow day", the Christmas look (CHRISTMAS_BRIEF.md). The LIGHT values from the
+// [data-season="christmas"][data-theme="light"] block in app/globals.css — marketing
+// stays light mode even at Christmas.
+//
+// A clip gets this when its puzzle is tagged theme = 'christmas' in the database, the
+// same rule the app uses. Until sql/2026-11-28-puzzle-theme.sql has been run there is no
+// theme column, so makeclip falls back to "every December puzzle", which is exactly what
+// tag-christmas.mjs will tag anyway. --theme christmas|none overrides both.
+export const SNOW_DAY = {
+  bg: "#f2f6fb",
+  panel: "#ffffff",
+  text: "#13294b",
+  textDim: "#4a6285",
+  blue: "#1f4e8c",
+  coral: "#d62839",
+  line: "#13294b",
+  accent: "#d62839",
+  onAccent: "#ffffff",
+  shadow: "#13294b",
+  heart: "#d62839",
+  heartEmpty: "#cfdbea",
+  logo: "#d62839",
+  logoShadow: "#13294b",
+  pill: "#d62839",
+  pillText: "#ffffff",
+  stripes: ["#d62839", "#ffffff"],
+  snow: "#b8cce4",
+};
+
+/** Switch every colour to a season's palette. Call once, before anything is drawn.
+ *  It edits COLOUR in place (rather than exporting a new object) because every module
+ *  already imported COLOUR — they all see the change without being touched. */
+export function applySeason(season) {
+  if (season !== "christmas") return;
+  Object.assign(COLOUR, SNOW_DAY);
+  MOTION.flash = "rgba(242, 246, 251, 0.6)"; // Snow day --flash (light)
+}
+
 export const FONT = {
-  display: "fonts/BricolageGrotesque-ExtraBold.ttf", // wordmark + headlines
+  // Silkscreen is the app's pixel display font (--font-display). OFL licence: fonts/Silkscreen-OFL.txt
+  display: "fonts/Silkscreen-Bold.ttf",              // wordmark + headlines
+  // Labels stay MONOSPACED: footerText() in makeclip.js lays the wordmark out on a
+  // fixed character grid, which a proportional font like Silkscreen would break.
   mono: "fonts/SpaceMono-Bold.ttf",                  // labels, counters, CTA
   monoLight: "fonts/SpaceMono-Regular.ttf",
 };
@@ -120,7 +172,13 @@ export const BEATS = {
   hook: 2.0,                       // frame 0 is already full — see the flash note below
   stages: [1.9, 1.7, 1.5, 1.3],    // sharpen transitions, tightening
   finalHold: 3.0,                  // DEFAULT ending: held on the last pixelated stage with the comment CTA
-  pause: 1.5,                      // --reveal only: "pause if you know it"
+  // Then a short light end card plugging the site (wordmark + "Play today's puzzle" + URL).
+  // The comment ask comes FIRST and gets the long hold — it is what earns the reply; the
+  // card is the 2s sign-off that tells anyone who wants more where to go. It shows no
+  // image, so a platform lifting a late frame as the thumbnail cannot spoil the puzzle.
+  // Drop it with --no-end-card (e.g. a silent TikTok cut where completion rate is king).
+  ctaCard: 2.0,
+  pause: 1.5,                     // --reveal only: "pause if you know it"
   reveal: 2.8,                     // --reveal only: fully sharp, no answer text
   endCard: 2.0,                    // --reveal only
 
@@ -181,27 +239,33 @@ export const LAYOUT = {
   safeTop: 130,
   safeBottom: 1600,
 
-  imageSize: 1000,    // the puzzle is the point — near edge to edge
-  imageTop: 380,
-  cornerRadius: 28,
+  // The image sits in the game's Cabinet card: a thick navy border plus a hard navy
+  // shadow offset down-right (CABINET below). 940 leaves room for both inside 1080.
+  imageSize: 940,
+  imageTop: 410,
+  cornerRadius: 0,    // square, like the app's Cabinet cards
   scrimOpacity: 0.55, // behind text, so it reads on both light and dark images
 
   titleY: 190,        // hook headline (drawtext y = top of the text box)
-  categoryY: 300,
-  barsBaseline: 1470, // SHARPNESS bars sit on this line and grow upward
-  counterY: 1495,     // label under the bars
+  categoryY: 280,     // top of the category chip
+  chevronY: 304,      // the comment CTA's chevron (see ctaLines in makeclip.js)
+  heartsY: 1462,      // CENTRE line of the hearts row under the card
+  barsBaseline: 1470, // gauntlet only: its SHARPNESS bars sit on this line
+  counterY: 1495,     // gauntlet only: label under the bars
   footerY: 1560,      // brand line — see COPY.footer
 };
 
 // Square layout for the GIF. Same furniture, tighter — there is no 9:16 dead space
 // to fill, so the image dominates and the text hugs it.
 export const GIF_LAYOUT = {
-  imageSize: 720,
-  imageTop: 190,
-  cornerRadius: 24,
+  imageSize: 690,
+  imageTop: 214,
+  cornerRadius: 0,
   scrimOpacity: 0.55,
-  titleY: 70,
-  categoryY: 140,
+  titleY: 60,
+  categoryY: 128,
+  chevronY: 140,
+  heartsY: 975,
   barsBaseline: 985,
   counterY: 1005,
   footerY: 1042,
@@ -229,6 +293,32 @@ export const MUSIC = {
   fadeIn: 0.3,
 };
 
+// The track rotation used by `--music auto`, with the credit each one REQUIRES.
+//
+// Every batch used to pass `--music pixelland.mp3` by hand, so the same track sat under
+// 36 posts in a row — a feed where every clip sounds identical reads as a bot. `auto`
+// picks one per puzzle DATE (day number mod the list length), so a batch walks through
+// the whole list, consecutive days never repeat, and re-rendering a day gives the same
+// track it had before.
+//
+// All of these are Kevin MacLeod / Incompetech, CC BY 4.0: the credit is a licence
+// condition, which is why it lives next to the file rather than being typed per render.
+// To add a track: drop the mp3 in music/ and add a line here. Order matters only in that
+// neighbours play on neighbouring days, so keep similar-feeling tracks apart.
+const MACLEOD = (title) => `${title} by Kevin MacLeod (incompetech.com), CC BY 4.0`;
+export const TRACKS = [
+  { file: "pixelland.mp3",        credit: MACLEOD("Pixelland") },
+  { file: "carefree.mp3",         credit: MACLEOD("Carefree") },
+  { file: "enchanted-valley.mp3", credit: MACLEOD("Enchanted Valley") },
+  { file: "fluffing-a-duck.mp3",  credit: MACLEOD("Fluffing a Duck") },
+  { file: "heroic-age.mp3",       credit: MACLEOD("Heroic Age") },
+  { file: "heartwarming.mp3",     credit: MACLEOD("Heartwarming") },
+  { file: "the-builder.mp3",      credit: MACLEOD("The Builder") },
+  // NOT in the rotation — both fail makeclip's -18 dB mean-volume check at every start offset
+  // (measured 2026-11-19): reawakening.mp3 is near-silent ambient (~-45 dB), rising-tide.mp3
+  // sits around -22 dB throughout. Fine for a long video, too quiet for a 12s clip.
+];
+
 // The game's SHARPNESS row, scaled up for video: five bars of ascending height that
 // fill as the picture resolves. Lifted from PicxleGame.jsx (width 20, heights
 // 8,11,14,17,20) so the clip shows the same progress cue as the real thing.
@@ -236,4 +326,37 @@ export const BARS = {
   width: 34,
   gap: 14,
   heights: [22, 30, 38, 46, 54],
+};
+
+// The game's Cabinet furniture, in the game's own CSS pixels. The game's canvas is
+// 300px across, so every number here is scaled by imageSize / 300 when drawn: the
+// card, tag and hearts keep exactly the proportions they have on a phone.
+// Source: the image frame in components/PicxleGame.tsx and Hearts in components/cabinet.tsx.
+export const CABINET = {
+  border: 6,          // image frame: 6px solid --line
+  shadow: 10,         // ...and a 10px 10px hard --shadow
+  tag: { inset: 6, border: 2, font: 13, padX: 6, padY: 3 },   // the "12x12" resolution tag
+  heart: 18,          // PixelHeart size; 7x6 sprite
+  heartGap: 5,
+  labelGap: 10,       // hearts -> "4 GUESSES LEFT"
+  labelFont: 13,
+  // The category chip is page chrome, not part of the card, so it is in video pixels.
+  chip: { font: 34, border: 6, padX: 28, padY: 16 },
+};
+
+// Motion, copied from the game so a clip moves the way the app does.
+//   retune*  src/adapters/browser/pixel-motion.ts (each sharpen tunes in top to bottom)
+//   shard*   .px-shard in app/globals.css (a used heart breaks into 4 pixels)
+//   burst*   .px-burst-bit + BURST_BITS in components/motion.tsx (used on the end card)
+// If you retune the game, change these too.
+export const MOTION = {
+  retuneMs: 180,
+  retuneBands: 7,
+  scanlinePx: 3,                       // in the game's 300px canvas pixels
+  flash: "rgba(232, 235, 255, 0.6)",   // --flash (light): the one bright frame after
+  shardMs: 400,
+  shardSteps: 6,
+  burstMs: 600,
+  burstSteps: 12,
+  burstScale: 3,                       // the burst's 110–180px spread, scaled for 1080 wide
 };

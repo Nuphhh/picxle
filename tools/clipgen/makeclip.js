@@ -22,9 +22,10 @@ import ffmpeg from "ffmpeg-static";
 import opentype from "opentype.js";
 import {
   VIDEO, GIF, COLOUR, FONT, COPY as BASE_COPY, PROMO,
-  BEATS, GIF_BEATS, LAYOUT, GIF_LAYOUT, BARS, MUSIC, ENCODE, LOUDNORM,
+  BEATS, GIF_BEATS, LAYOUT, GIF_LAYOUT, BARS, MUSIC, TRACKS, ENCODE, LOUDNORM, applySeason,
 } from "./config.js";
 import { exactStages } from "./exact.js";
+import { geometry, tagBox, chipBox, cardSvg, tagSvg, chipSvg, heartsSvg, heartsLabel, snowSvg, shadowFill } from "./cabinet.js";
 
 // Exported (below) so sibling generators — makegauntlet.js — compose frames with the
 // EXACT same primitives. A second copy of the frame/footer/end-card code would drift,
@@ -61,12 +62,14 @@ export const sharpImage = (srcBuf, size) =>
 
 // ── text (ffmpeg drawtext — see endCardText for why NOT SVG glyph paths) ─────
 export const esc = (s) => String(s).replace(/'/g, "’").replace(/([:\\%])/g, "\\$1");
-export function drawtext({ text, font, size, colour, y, x = "(w-text_w)/2", scrim = false }) {
+export function drawtext({ text, font, size, colour, y, x = "(w-text_w)/2", scrim = false, shadow = null }) {
   const parts = [
     `text='${esc(text)}'`, `fontfile=${font}`, `fontsize=${size}`,
     `fontcolor=${colour}`, `x=${x}`, `y=${y}`,
   ];
   if (scrim) parts.push(`box=1`, `boxcolor=${COLOUR.bg}@${LAYOUT.scrimOpacity}`, `boxborderw=26`);
+  // A HARD offset shadow (no blur), like the app logo's CSS text-shadow: { colour, px }.
+  if (shadow) parts.push(`shadowcolor=${shadow.colour}`, `shadowx=${shadow.px}`, `shadowy=${shadow.px}`);
   return `drawtext=${parts.join(":")}`;
 }
 export const loadFont = (r) => opentype.parse(fs.readFileSync(path.join(HERE, r)).buffer);
@@ -88,25 +91,61 @@ export function sharpnessBars(V, L, filledUpTo, done) {
   }).join("");
 }
 
-export async function frame(V, L, imageBuf, file, { stage = null, done = false, cta = false } = {}) {
-  const panel = await sharp(imageBuf)
-    .composite([{ input: roundedMask(L.imageSize, L.cornerRadius), blend: "dest-in" }])
-    .png().toBuffer();
+/**
+ * One still frame, dressed as the game's Cabinet screen (shapes from cabinet.js).
+ *
+ * Options:
+ *   res     "12x12" / "FULL": the yellow resolution tag in the image's top-left corner
+ *   chip    category text for the chip above the card
+ *   hearts  how many hearts are still full (0-5). Pass null for no hearts row.
+ *           Leave it OUT entirely and you get the old SHARPNESS bars instead; that is
+ *           what makegauntlet.js still uses, because a gauntlet is five subjects, not
+ *           five guesses at one, so "guesses left" would be a lie there.
+ *   cta     draw the chevron under the comment ask
+ *
+ * The PNG holds only SHAPES. The words that sit on them (tag, chip, hearts label) are
+ * RETURNED as drawtext filters for the caller to burn in with ffmpeg, because librsvg
+ * mangles glyph paths (see endCardText). Shape and text both take their positions
+ * from the same geometry(), which is what keeps the text inside its box.
+ */
+export async function frame(V, L, imageBuf, file, { stage = null, done = false, cta = false, res = null, chip = null, hearts } = {}) {
+  const G = geometry(V, L);
+  const tag = res ? tagBox(G, res) : null;
+  const chipB = chip ? chipBox(G, V, chip) : null;
+
   // The 👇 the comment CTA wants has no glyph in the brand fonts, so draw a vector
   // chevron instead. It sits in the top margin above the image, just under the text.
-  const cx = V.width / 2, cy = L.categoryY + 4;
+  // Square caps and joins: rounded ones are the one soft shape on a hard-edged screen.
+  const cx = V.width / 2, cy = L.chevronY;
   const chevron = cta
-    ? `<path d="M ${cx - 30} ${cy} L ${cx} ${cy + 26} L ${cx + 30} ${cy}" fill="none" stroke="${COLOUR.blue}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`
+    ? `<path d="M ${cx - 30} ${cy} L ${cx} ${cy + 26} L ${cx + 30} ${cy}" fill="none" stroke="${COLOUR.blue}" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>`
     : "";
-  const overlay = Buffer.from(
-    `<svg width="${V.width}" height="${V.height}" xmlns="http://www.w3.org/2000/svg">${sharpnessBars(V, L, stage ?? -1, done)}${chevron}</svg>`
-  );
+  const meter = hearts === undefined ? sharpnessBars(V, L, stage ?? -1, done)
+    : hearts === null ? "" : heartsSvg(G, hearts);
+
+  const svg = (body) => Buffer.from(`<svg width="${V.width}" height="${V.height}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
   await sharp({ create: { width: V.width, height: V.height, channels: 4, background: COLOUR.bg } })
     .composite([
-      { input: panel, left: Math.round((V.width - L.imageSize) / 2), top: L.imageTop },
-      { input: overlay, left: 0, top: 0 },
+      { input: svg(snowSvg(V, G) + cardSvg(G)), left: 0, top: 0 }, // (Snow day flakes) + shadow + navy border
+      { input: imageBuf, left: G.img.x, top: G.img.y },            // the picture, square-cornered
+      { input: svg((tag ? tagSvg(G, tag) : "") + (chipB ? chipSvg(G, chipB) : "") + meter + chevron), left: 0, top: 0 },
     ])
     .png().toFile(file);
+
+  // Text for the shapes above. y = box top + (box height - text_h)/2 centres it using
+  // ffmpeg's own measurement of the rendered text, the same trick as the end-card pill.
+  const texts = [];
+  const inBox = (b, text, size, colour = COLOUR.text) => drawtext({
+    text, font: FONT.display, size, colour,
+    x: `${b.x}+(${b.w}-text_w)/2`, y: `${b.y}+(${b.h}-text_h)/2`,
+  });
+  if (tag) texts.push(inBox(tag, res, G.tag.font, COLOUR.onAccent)); // navy on yellow; white on Snow day red
+  if (chipB) texts.push(inBox(chipB, chip, G.chip.font));
+  if (hearts !== undefined && hearts !== null) {
+    texts.push(drawtext({ text: heartsLabel(hearts), font: FONT.display, size: G.hearts.labelFont, colour: COLOUR.text,
+      x: String(G.hearts.labelX), y: `${G.hearts.cy}-text_h/2` }));
+  }
+  return texts;
 }
 
 export function footerText(V, L) {
@@ -127,28 +166,48 @@ export function footerText(V, L) {
 
 // End card — wordmark as three positioned drawtext calls (opentype for metrics only;
 // SVG glyph paths mangle under librsvg). --reveal / GIF only.
-export function endCardGeometry(V) { return { markSize: V.height > 1500 ? 150 : 118, markY: Math.round(V.height * 0.46) }; }
+// The URL sits in a solid blue pill so the card reads as a call to action, not a caption.
+// The pill is SVG (drawn in endCardFrame) and the URL is drawtext over it (endCardText), so
+// both take their numbers from here — the pill is sized off the URL's real advance width.
+export function endCardGeometry(V) {
+  const markSize = V.height > 1500 ? 150 : 118, markY = Math.round(V.height * 0.46);
+  const urlSize = Math.round(markSize * 0.32);
+  const urlW = loadFont(FONT.mono).getAdvanceWidth(BASE_COPY.ctaUrl, urlSize);
+  const pillH = Math.round(urlSize * 2.1), pillW = Math.round(urlW + urlSize * 2.2);
+  const pillY = Math.round(markY + markSize * 1.36);
+  // Centred with ffmpeg's own measured text_h (an expression drawtext evaluates per frame)
+  // rather than a guessed ratio — the guess left the URL riding high in the pill.
+  const urlY = `${pillY}+(${pillH}-text_h)/2`;
+  return { markSize, markY, urlSize, urlY, pillW, pillH, pillY };
+}
 export function endCardText(V) {
-  const { markSize, markY } = endCardGeometry(V);
-  const d = loadFont(FONT.display);
-  const wPic = d.getAdvanceWidth("PIC", markSize), wX = d.getAdvanceWidth("X", markSize), wLe = d.getAdvanceWidth("LE", markSize);
-  const x0 = (V.width - (wPic + wX + wLe)) / 2;
+  const { markSize, markY, urlSize, urlY } = endCardGeometry(V);
   const top = Math.round(markY - markSize * 0.78);
-  const seg = (t, x, c) => drawtext({ text: t, font: FONT.display, size: markSize, colour: c, y: String(top), x: String(Math.round(x)) });
+  // The app's own <Logo>: one colour (cobalt --logo) with a hard yellow --logo-shadow
+  // offset down-right. The game header uses size 34 / shadow 3, so the shadow is ~1/11
+  // of the type size.
+  const logo = drawtext({ text: "PICXLE", font: FONT.display, size: markSize, colour: COLOUR.logo, y: String(top),
+    shadow: { colour: COLOUR.logoShadow, px: Math.round(markSize / 11) } });
   return [
-    seg("PIC", x0, COLOUR.text), seg("X", x0 + wPic, COLOUR.blue), seg("LE", x0 + wPic + wX, COLOUR.text),
+    logo,
     drawtext({ text: COPY.ctaTitle, font: FONT.display, size: markSize * 0.4, colour: COLOUR.text, y: String(markY + markSize * 0.73) }),
-    drawtext({ text: COPY.ctaUrl, font: FONT.mono, size: markSize * 0.28, colour: COLOUR.blue, y: String(markY + markSize * 1.33) }),
+    drawtext({ text: COPY.ctaUrl, font: FONT.mono, size: urlSize, colour: COLOUR.pillText, y: String(urlY) }),
   ];
 }
 export async function endCardFrame(V, file) {
-  const { markSize, markY } = endCardGeometry(V);
-  const svg = `<svg width="${V.width}" height="${V.height}" xmlns="http://www.w3.org/2000/svg">
+  const { markSize, markY, pillW, pillH, pillY } = endCardGeometry(V);
+  // The URL "pill" is a square Cabinet button: cobalt face, hard navy shadow down-right.
+  const shadow = Math.round(pillH / 8);
+  const sh = shadowFill("pillStripes", 1.6); // candy cane on Snow day, like the app's red buttons
+  const svg =`<svg width="${V.width}" height="${V.height}" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="g" cx="50%" cy="46%" r="60%">
       <stop offset="0%" stop-color="${COLOUR.panel}"/><stop offset="100%" stop-color="${COLOUR.bg}"/>
-    </radialGradient></defs>
+    </radialGradient></defs>${sh.defs}
     <rect width="${V.width}" height="${V.height}" fill="url(#g)"/>
+    ${snowSvg(V, { img: { x: 0, y: 0, size: 0 }, border: 0, shadow: 0 })}
     <rect x="${(V.width - 180) / 2}" y="${Math.round(markY + markSize * 0.27)}" width="180" height="3" rx="1.5" fill="${COLOUR.blue}" opacity="0.55"/>
+    <rect x="${Math.round((V.width - pillW) / 2) + shadow}" y="${pillY + shadow}" width="${pillW}" height="${pillH}" fill="${sh.fill}"/>
+    <rect x="${Math.round((V.width - pillW) / 2)}" y="${pillY}" width="${pillW}" height="${pillH}" fill="${COLOUR.pill}"/>
   </svg>`;
   await sharp(Buffer.from(svg)).png().toFile(file);
 }
@@ -160,9 +219,8 @@ function buildBeats({ frames, revealFile, endFile, ctaFile, B, L, V, category, m
   const footer = native ? [] : footerText(V, L);
   const title = (text, size, colour = COLOUR.text, scrim = false) =>
     native ? null : drawtext({ text, font: FONT.display, size: big ? size : Math.round(size * 0.72), colour, y: String(L.titleY), scrim });
-  const counter = (n) => native ? null : drawtext({ text: COPY.guessLabel(n, RES_STEPS.length), font: FONT.mono, size: big ? 38 : 30, colour: COLOUR.textDim, y: String(L.counterY) });
-  const catLabel = native || !category ? null
-    : drawtext({ text: `${COPY.categoryPrefix}: ${category.toUpperCase()}`, font: FONT.mono, size: big ? 34 : 26, colour: COLOUR.blue, y: String(L.categoryY) });
+  // The guess counter and category used to be plain text here. They are now the hearts
+  // row and the category chip, drawn by frame() as part of each stage's Cabinet screen.
   const kicker = (text, colour) => native ? null : drawtext({ text, font: FONT.mono, size: big ? 38 : 28, colour, y: String(L.categoryY) });
   // The comment CTA is TWO lines — "Leave your answer / in the comments" does not fit on one
   // at display ExtraBold 60 (see COPY.commentCTA).
@@ -187,10 +245,11 @@ function buildBeats({ frames, revealFile, endFile, ctaFile, B, L, V, category, m
   const T = (...items) => items.filter(Boolean).concat(footer);
 
   // HOOK: flash 0 so frame 0 already contains the puzzle + prompt + category. A
+  // (66px: Silkscreen is a wide pixel font; at 78 the hook nearly touched the frame edges.)
   // fade here is what makes TikTok see a blank opening and drop the video.
-  const hook = { file: frames[0], dur: B.hook, flash: 0, texts: T(title(COPY.hook, 78), catLabel, counter(1)) };
+  const hook = { file: frames[0], dur: B.hook, flash: 0, texts: T(title(COPY.hook, 66)) };
   const stageBeats = (n) => frames.slice(1, 1 + n).map((f, i) => ({
-    file: f, dur: B.stages[i] ?? B.stages.at(-1), flash: B.flash, texts: T(title(COPY.hook, 78), counter(i + 2)),
+    file: f, dur: B.stages[i] ?? B.stages.at(-1), flash: B.flash, texts: T(title(COPY.hook, 66)),
   }));
 
   if (gif) {
@@ -203,19 +262,20 @@ function buildBeats({ frames, revealFile, endFile, ctaFile, B, L, V, category, m
   if (reveal) {
     return [
       hook, ...stageBeats(4),
-      { file: frames.at(-1), dur: B.pause, flash: 0, texts: T(title(COPY.pause, 66, COLOUR.blue, true), counter(RES_STEPS.length)) },
+      { file: frames.at(-1), dur: B.pause, flash: 0, texts: T(title(COPY.pause, 66, COLOUR.blue, true)) },
       { file: revealFile, dur: B.reveal, flash: B.revealFlash, texts: T(title("Did you get it?", 72), kicker(COPY.revealKicker, COLOUR.green)) },
       { file: endFile, dur: B.endCard, flash: B.flash, texts: native ? [] : endCardText(V) },
     ];
   }
-  // DEFAULT (TikTok): hook + 3 sharpen stages + held final on the last pixelated
-  // stage with the comment CTA. No full reveal, no end card.
+  // DEFAULT: hook + 3 sharpen stages + held final on the last pixelated stage with the
+  // comment CTA, then (unless --no-end-card) the cream site card. Still no full reveal.
   return [
     hook, ...stageBeats(3),
     {
       file: native ? frames[4] : ctaFile, dur: B.finalHold, flash: B.flash,
       texts: native ? [] : T(...ctaLines(60)),
     },
+    ...(endFile ? [{ file: endFile, dur: B.ctaCard, flash: B.flash, texts: endCardText(V) }] : []),
   ];
 }
 
@@ -224,20 +284,36 @@ async function renderVariant({ V, L, B, stageBufs, revealBuf, outFile, category,
   const dir = path.join(TMP, tag);
   fs.mkdirSync(dir, { recursive: true });
 
+  // Each frame file -> the drawtext filters for the words on its Cabinet furniture.
+  // They are looked up per beat below, so a beat only has to say which frame it uses.
+  const frameTexts = new Map();
+  const draw = async (buf, f, opts) => { frameTexts.set(f, await frame(V, L, buf, f, opts)); };
+
+  // native = no baked text at all, so it gets the bare card: no tag, chip or hearts
+  // (they would show as empty boxes with the words missing).
+  const chip = !mode.native && category ? `${COPY.categoryPrefix}: ${category.toUpperCase()}` : null;
   const frames = [];
   for (let i = 0; i < stageBufs.length; i++) {
     const f = path.join(dir, `stage-${i}.png`);
-    await frame(V, L, stageBufs[i], f, { stage: i });
+    // Stage i is guess i+1, so 5 - i hearts are still full: the same count the game
+    // shows while you look at that resolution.
+    await draw(stageBufs[i], f, mode.native ? { hearts: null }
+      : { res: `${RES_STEPS[i]}x${RES_STEPS[i]}`, chip, hearts: RES_STEPS.length - i });
     frames.push(f);
   }
   // Only render what this mode needs.
   let revealFile = null, endFile = null, ctaFile = null;
   if (mode.gif || mode.reveal) {
-    revealFile = path.join(dir, "reveal.png"); await frame(V, L, revealBuf, revealFile, { done: true });
+    revealFile = path.join(dir, "reveal.png");
+    await draw(revealBuf, revealFile, mode.native ? { hearts: null } : { res: "FULL", hearts: null });
     endFile = path.join(dir, "end.png"); await endCardFrame(V, endFile);
   }
   if (!mode.gif && !mode.reveal && !mode.native) {
-    ctaFile = path.join(dir, "cta.png"); await frame(V, L, stageBufs[4], ctaFile, { stage: 4, cta: true });
+    // The CTA frame drops the chip: the two-line comment ask and its chevron need that space.
+    const last = RES_STEPS.length - 1;
+    ctaFile = path.join(dir, "cta.png");
+    await draw(stageBufs[last], ctaFile, { res: `${RES_STEPS[last]}x${RES_STEPS[last]}`, hearts: 1, cta: true });
+    if (mode.endCard) { endFile = path.join(dir, "end.png"); await endCardFrame(V, endFile); }
   }
 
   const beats = buildBeats({ frames, revealFile, endFile, ctaFile, B, L, V, category, mode });
@@ -246,7 +322,7 @@ async function renderVariant({ V, L, B, stageBufs, revealBuf, outFile, category,
   beats.forEach((b, i) => {
     inputs.push("-loop", "1", "-t", String(b.dur), "-framerate", String(mode.gif ? GIF.fps : VIDEO.fps), "-i", rel(b.file));
     const flash = b.flash ? [`fade=t=in:st=0:d=${b.flash}:color=0x${COLOUR.bg.replace("#", "").toUpperCase()}`] : [];
-    filters.push(`[${i}:v]${[...b.texts, ...flash, "format=yuv420p", "setsar=1"].join(",")}[v${i}]`);
+    filters.push(`[${i}:v]${[...(frameTexts.get(b.file) ?? []), ...b.texts, ...flash, "format=yuv420p", "setsar=1"].join(",")}[v${i}]`);
   });
   const concat = beats.map((_, i) => `[v${i}]`).join("") + `concat=n=${beats.length}:v=1:a=0[out]`;
   const total = beats.reduce((s, b) => s + b.dur, 0);
@@ -320,7 +396,7 @@ async function verify(outFile, { silent }) {
   const f0 = await frameStddev(outFile, ["-ss", "0"]);
   if (f0 < 18) fails.push(`frame 0 near-blank (stddev ${f0.toFixed(1)}) — intro not killed`);
   const fLast = await frameStddev(outFile, ["-sseof", "-0.3"]);
-  if (fLast < 18) fails.push(`final frame near-blank (stddev ${fLast.toFixed(1)}) — expected the held CTA frame`);
+  if (fLast < 18) fails.push(`final frame near-blank (stddev ${fLast.toFixed(1)}) — expected the held CTA frame or the site end card`);
 
   if (fails.length) throw new Error(`acceptance checks FAILED for ${path.basename(outFile)}:\n  - ${fails.join("\n  - ")}`);
   console.log(`  checks ok: 1080x1920 h264 ${fps}fps ${dur.toFixed(1)}s ${silent ? "silent" : "audio"} frame0=${f0.toFixed(0)} last=${fLast.toFixed(0)}`);
@@ -362,12 +438,41 @@ async function fetchPuzzle(date) {
   for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/); if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, "");
   }
-  const rows = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/puzzles?select=puzzle_date,answer,category,image_src,license,attribution&puzzle_date=eq.${date}`,
+  const get = (cols) => fetch(
+    `${env.SUPABASE_URL}/rest/v1/puzzles?select=${cols}&puzzle_date=eq.${date}`,
     { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } }
   ).then((r) => r.json());
+  const cols = "puzzle_date,answer,category,image_src,license,attribution";
+  // Ask for the theme column too. Until sql/2026-11-28-puzzle-theme.sql is run it doesn't
+  // exist and Supabase answers with an error object instead of rows — so ask again
+  // without it. theme === undefined then means "no column", which seasonOf() handles.
+  let rows = await get(`${cols},theme`);
+  if (!Array.isArray(rows)) rows = await get(cols);
   if (!rows?.length) throw new Error(`no puzzle for ${date}`);
   return rows[0];
+}
+
+/**
+ * Which look a clip gets, by the same rule as the app: a puzzle tagged theme = 'christmas'
+ * gets Snow day, anything else gets Cabinet. If the theme column isn't in the database
+ * yet (theme undefined, not null), fall back to "every December puzzle", the rule
+ * scripts/tag-christmas.mjs will tag by. --theme christmas|none beats both.
+ */
+export function seasonOf(theme, date, override = null) {
+  if (override === "none" || override === "cabinet") return null;
+  if (override === "christmas") return "christmas";
+  if (theme !== undefined) return theme === "christmas" ? "christmas" : null;
+  return /^\d{4}-12-/.test(date ?? "") ? "christmas" : null;
+}
+// One track per puzzle date: whole days since the epoch, mod the number of tracks that are
+// actually on disk. Deterministic, so re-rendering a day reproduces its track; and since
+// the day number goes up by one each day, a run of dates steps through every track before
+// any repeats. Exported so makegauntlet.js can share the same rotation.
+export function pickTrack(date) {
+  const present = TRACKS.filter((t) => fs.existsSync(path.join(HERE, "music", t.file)));
+  if (!present.length) throw new Error("--music auto: none of the TRACKS in config.js are in music/");
+  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+  return present[((day % present.length) + present.length) % present.length];
 }
 const yesterday = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
@@ -382,8 +487,10 @@ async function main() {
   const variant = (arg("variant", "standard") || "standard").toLowerCase();
   if (!["standard", "native"].includes(variant)) { console.error(`--variant must be standard|native`); process.exit(1); }
 
+  let theme; // undefined = unknown (no DB row, or no theme column yet)
   if (!image) {
     const p = await fetchPuzzle(arg("puzzle", yesterday()));
+    theme = p.theme;
     image = p.image_src;
     answer = answer || p.answer;
     category = category || p.category || "";
@@ -392,8 +499,11 @@ async function main() {
     console.log(`puzzle  ${p.puzzle_date}  ${p.answer} (${p.category}, ${p.license})`);
   }
   date = date || new Date().toISOString().slice(0, 10);
+  const season = seasonOf(theme, date, arg("theme"));
+  applySeason(season); // before ANY drawing: it swaps the palette every frame reads
+  console.log(`look    ${season === "christmas" ? "Snow day" : "Cabinet"}${arg("theme") ? " (--theme)" : theme === undefined ? " (no theme column: December rule)" : " (puzzle theme)"}`);
   if (!image || !answer) {
-    console.error(`usage: node makeclip.js [--puzzle YYYY-MM-DD] [--reveal] [--silent] [--variant native] [--music f.mp3] [--promo] [--gif] [--fast]`);
+    console.error(`usage: node makeclip.js [--puzzle YYYY-MM-DD] [--reveal] [--silent] [--variant native] [--music f.mp3] [--promo] [--gif] [--fast] [--theme christmas|none]`);
     process.exit(1);
   }
 
@@ -423,7 +533,9 @@ async function main() {
   const fit = (buf, size) => sharp(buf).resize(size, size, { kernel: "nearest" }).png().toBuffer();
 
   // --music: silent by default; --silent always wins.
+  // `--music auto` (or a bare `--music`) rotates through TRACKS by puzzle date.
   let music = arg("music");
+  if (process.argv.includes("--music") && (!music || music === "auto")) music = pickTrack(date).file;
   if (music && !forceSilent) {
     const found = [music, path.join(HERE, "music", music), path.join(HERE, music)].find((c) => fs.existsSync(c));
     if (!found) { console.error(`no such music file: ${music} (see music/README.md)`); process.exit(1); }
@@ -437,7 +549,9 @@ async function main() {
   // Checked here, before rendering, so a mistake costs a second rather than a full render
   // (and never leaves an mp4 on disk with no caption beside it). --no-music-credit is the
   // deliberate opt-out for a track that genuinely requires none.
-  const musicCredit = arg("music-credit", "");
+  // A track listed in TRACKS supplies its own credit, so the common case cannot forget it.
+  const musicCredit = arg("music-credit", "")
+    || (music ? TRACKS.find((t) => t.file === path.basename(music.path))?.credit : "") || "";
   if (music && !musicCredit && !process.argv.includes("--no-music-credit")) {
     console.error(`--music ${path.basename(music.path)} needs --music-credit "<track> by <artist>, <licence>".`);
     console.error(`  Every track in music/ is CC-BY: the credit is a licence condition, not a nicety.`);
@@ -446,7 +560,8 @@ async function main() {
   }
 
   const native = variant === "native";
-  const mode = { reveal: wantReveal, native, gif: false };
+  const endCard = !native && !process.argv.includes("--no-end-card");
+  const mode = { reveal: wantReveal, native, gif: false, endCard };
   // --suffix lets two renders of the same puzzle coexist (e.g. a silent TikTok cut
   // and a music-baked YT/IG/FB cut) instead of overwriting each other.
   const suffix = arg("suffix", "");

@@ -5,7 +5,11 @@ import { useState, useEffect } from "react";
 import { track, getPlatform } from "@/src/adapters/browser/analytics";
 import DailyReminder from "@/components/DailyReminder";
 import { getThemeMode, nextThemeMode, applyThemeMode, themeLabel, type ThemeMode } from "@/src/adapters/browser/theme";
-import { Hearts, Logo, PixelImage, ThemeIcon, useMasterImage } from "@/components/cabinet";
+import { Hearts, Logo, PixelImage, ThemeIcon, TwelveDaysChip, useMasterImage } from "@/components/cabinet";
+import { browserGameDeps } from "@/src/composition/browser";
+import { paintSeason } from "@/src/adapters/browser/season";
+import { seasonFor } from "@/src/domain/season";
+import type { PuzzleSummary } from "@/src/domain/puzzle";
 import { MAX_GUESSES, RES_STEPS, FULL_RES } from "@/src/domain/rules";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.penrose.picxle";
@@ -60,6 +64,24 @@ export default function LandingPage() {
   // also disagree with the browser's (a React "hydration mismatch").
   const [today, setToday] = useState("");
   useEffect(() => setToday(formatDay(new Date())), []);
+
+  // Today's puzzle summary: id, date, category and theme. No image and no
+  // answer, so it gives nothing away. Used for Snow day: the server already
+  // set the season for the first paint, but its answer can be up to 10
+  // minutes old (see src/composition/season.ts), so this corrects it, and it
+  // drives the "Day N of 12" chip. Offline or no puzzle: just stays as is.
+  const [summary, setSummary] = useState<PuzzleSummary | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    browserGameDeps.api.todayPuzzle()
+      .then((s) => {
+        if (cancelled || !s) return;
+        setSummary(s);
+        paintSeason(seasonFor(s));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const master = useMasterImage(DEMO_SRC);
 
@@ -117,10 +139,17 @@ export default function LandingPage() {
 
         {/* Top row: today's date and the theme button */}
         <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          {/* minWidth reserves the space before the date arrives, so nothing jumps */}
-          <span style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: C.creamDim, minWidth: 90 }}>
-            {today}
-          </span>
+          {/* The date, and under it the Christmas countdown chip (14-25 Dec on
+              Snow day only). Date + chip is about as tall as the 44px theme
+              button beside them, so the row barely grows when the chip shows.
+              minWidth reserves the date's space before it arrives, so nothing
+              jumps. */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+            <span style={{ fontFamily: "var(--font-display), monospace", fontSize: 14, color: C.creamDim, minWidth: 90 }}>
+              {today}
+            </span>
+            <TwelveDaysChip summary={summary} />
+          </div>
           <button
             onClick={cycleTheme}
             className="px-icon-btn"
@@ -142,10 +171,9 @@ export default function LandingPage() {
 
         {/* The demo: the macaw at the first, blockiest step. Decorative (the
             sentence above says what the game is), so screen readers skip it. */}
-        <div className="lp-in" style={{
+        {/* .px-frame (globals.css) = border + hard shadow, candy-cane on Snow day. */}
+        <div className="px-frame lp-in" style={{
           marginTop: "var(--lp-gap-m)",
-          border: `6px solid ${C.line}`,
-          boxShadow: `10px 10px 0 ${C.shadow}`,
           animationDelay: ".1s",
         }}>
           <PixelImage master={master} res={RES_STEPS[0]} size={184} displaySize="var(--lp-demo)" />

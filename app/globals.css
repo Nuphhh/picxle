@@ -80,6 +80,79 @@
   --flash: rgba(255, 255, 255, 0.22);
 }
 
+/* ── Snow day (Christmas) ─────────────────────────────────────────────────
+   Switched on by data-season="christmas" on <html> (app/layout.tsx and
+   src/adapters/browser/season.ts). Same token names as above, new values.
+
+   Why the selectors name BOTH attributes: when two rules set the same token,
+   the more SPECIFIC selector wins. Specificity counts attribute selectors, so
+   [data-theme="dark"] scores 1 and [data-season][data-theme="dark"] scores 2.
+   Both attributes are always on <html> during the season, so each of these
+   beats the plain theme rule above in its own mode. A lazy single-attribute
+   :root[data-season] rule would score 2 as well (:root counts like an
+   attribute) and would paint the LIGHT Christmas colours over dark mode.
+
+   One nudge from the brief's table: dark --coral is #ff5465, not #ff4d5e,
+   because #ff4d5e on the dark panels was 4.47:1, just under the 4.5:1 that
+   small text needs. Buttons and hearts keep #ff4d5e. */
+[data-season="christmas"][data-theme="light"] {
+  --ink: #f2f6fb;
+  --ink2: #ffffff;
+  --cream: #13294b;
+  --creamDim: #4a6285;
+  --line: #13294b;
+  --shadow: #13294b;
+  --accent: #d62839;
+  --on-accent: #ffffff;
+  --coral: #d62839;
+  --heart: #d62839;
+  --heart-empty: #cfdbea;
+  --logo: #d62839;
+  --logo-shadow: #13294b;
+  --active: #d62839;
+  --tag-bg: #13294b;
+  --tag-fg: #ffffff;
+  --blue: #1f4e8c;
+  --link: #1f4e8c;
+  --snow: #b8cce4;
+  --stripe-a: #d62839;
+  --stripe-b: #ffffff;
+
+  --coral-rgb: 214, 40, 57;
+  --blue-rgb: 31, 78, 140;
+  --cream-rgb: 19, 41, 75;
+  --flash: rgba(242, 246, 251, 0.6);
+}
+
+[data-season="christmas"][data-theme="dark"] {
+  --ink: #0d1b2e;
+  --ink2: #16294a;
+  --cream: #eaf2fb;
+  --creamDim: #a8bdd8;
+  --line: #3c6ba8;
+  --shadow: #3c6ba8;
+  --accent: #ff4d5e;
+  --on-accent: #0d1b2e;
+  --coral: #ff5465;
+  --heart: #ff4d5e;
+  --heart-empty: #24406a;
+  --logo: #ffffff;
+  --logo-shadow: #ff4d5e;
+  --active: #ff4d5e;
+  --tag-bg: #ff4d5e;
+  --tag-fg: #0d1b2e;
+  --blue: #6fa8e8;
+  --link: #9cc7f5;
+  --snow: #eaf2fb;
+  --stripe-a: #ff4d5e;
+  --stripe-b: #eaf2fb;
+
+  --coral-rgb: 255, 84, 101;
+  --blue-rgb: 111, 168, 232;
+  --cream-rgb: 234, 242, 251;
+  --flash: rgba(255, 255, 255, 0.22);
+}
+
 /* Responsive layout tokens for the game. Defaults are the roomy large-screen
    values; the height media queries below tighten them so the whole game fits
    on short phones without scrolling to reach the guess input. Keyed on
@@ -265,6 +338,132 @@ body {
   box-shadow: 1px 1px 0 var(--shadow);
 }
 
+/* The image frame (game screen and the home page demo): a thick border and a
+   hard shadow down-right, like a screen set into the cabinet. A class rather
+   than inline styles so Snow day can swap the shadow for stripes below. */
+.px-frame {
+  position: relative;
+  background: var(--ink2);
+  border: 6px solid var(--line);
+  box-shadow: 10px 10px 0 var(--shadow);
+}
+
+/* ── Candy-cane shadows (Snow day) ────────────────────────────────────────
+   On Snow day the solid hard shadow behind the image frame and the yellow
+   (now red) buttons becomes red-and-white stripes.
+
+   A box-shadow can only be one flat colour, so the stripes are drawn on a
+   layer of their own: ::before, a box the browser adds inside the element.
+
+   The catch: a layer pushed BEHIND with z-index still paints ON TOP of its own
+   element's background and border (an element always paints its own
+   background first, then its "behind" layers, then its content). So the
+   element's face is moved onto a second layer as well:
+     ::after   the face (background + border), z-index -1
+     ::before  the stripes, offset like the old shadow, z-index -2
+     content   text, the image, tags: on top of both, as normal
+   isolation: isolate keeps the -1/-2 layers inside the element, so they can't
+   slip behind the page itself. The element's own border stays (transparent)
+   so nothing changes size or moves. */
+[data-season="christmas"] .px-frame,
+[data-season="christmas"] .pxbtn.px-accent {
+  isolation: isolate;
+  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
+}
+[data-season="christmas"] .pxbtn.px-accent { position: relative; }
+
+[data-season="christmas"] .px-frame::before,
+[data-season="christmas"] .px-frame::after,
+[data-season="christmas"] .pxbtn.px-accent::before,
+[data-season="christmas"] .pxbtn.px-accent::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+/* The face: exactly over the element, border included. */
+[data-season="christmas"] .px-frame::after {
+  inset: -6px;
+  z-index: -1;
+  background: var(--ink2);
+  border: 6px solid var(--line);
+}
+[data-season="christmas"] .pxbtn.px-accent::after {
+  inset: -3px;
+  z-index: -1;
+  background: var(--accent);
+  border: 3px solid var(--line);
+  transition: background var(--dur-med) ease;
+}
+/* The stripes: same box, slid by the old shadow's offset. */
+[data-season="christmas"] .px-frame::before,
+[data-season="christmas"] .pxbtn.px-accent::before {
+  z-index: -2;
+  background: repeating-linear-gradient(135deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px);
+  border: 3px solid var(--line);
+}
+[data-season="christmas"] .px-frame::before {
+  inset: -6px;
+  transform: translate(10px, 10px);
+}
+/* Buttons: the same 6px "key height" as the normal shadow. The stripes are a
+   child of the button, so they already move WITH it; the offset changes so
+   the stripes' bottom edge stays put, exactly like the plain shadow does:
+     rest 6px   hover 7px   pressed 2px */
+[data-season="christmas"] .pxbtn.px-accent::before {
+  inset: -3px;
+  transform: translateY(6px);
+  transition: transform 70ms ease-out;
+}
+@media (hover: hover) {
+  [data-season="christmas"] .pxbtn.px-accent:hover:not(:disabled) { box-shadow: none; }
+  [data-season="christmas"] .pxbtn.px-accent:hover:not(:disabled)::before { transform: translateY(7px); }
+}
+[data-season="christmas"] .pxbtn.px-accent:active:not(:disabled) { box-shadow: none; }
+[data-season="christmas"] .pxbtn.px-accent:active:not(:disabled)::before { transform: translateY(2px); }
+
+/* ── Pixel snow (Snow day) ────────────────────────────────────────────────
+   components/Snow.tsx draws the flakes; this hides them on normal days and
+   moves them on Snow day. Only `transform` animates.
+
+   It sits BEHIND everything (z-index -1). For it to show, the page itself
+   has to be see-through: <html> paints the background colour instead, which
+   is the same --ink, so nothing else looks different. !important because
+   the page roots set their background inline. */
+.px-snow { display: none; }
+[data-season="christmas"] .px-snow {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-season="christmas"] body,
+[data-season="christmas"] .page-root { background: transparent !important; }
+
+/* --y is each flake's resting height (set inline). The fall starts just above
+   the screen and ends just below it, measured from that resting point. */
+.px-flake {
+  position: absolute;
+  top: var(--y);
+  animation: px-fall linear infinite;
+}
+.px-flake-sway {
+  display: block;
+  background: var(--snow);
+  animation: px-sway ease-in-out infinite alternate;
+}
+@keyframes px-fall {
+  from { transform: translateY(calc(-1 * var(--y) - 10px)); }
+  to   { transform: translateY(calc(100vh - var(--y) + 10px)); }
+}
+@keyframes px-sway {
+  from { transform: translateX(0); }
+  to   { transform: translateX(var(--dx)); }
+}
+
 /* Raised panels: modals, cards. */
 .px-panel {
   background: var(--ink2);
@@ -370,5 +569,13 @@ input:focus-visible,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Snow stands still instead. The rule above would race each flake to the
+     end of its fall (off the bottom of the screen); "none" leaves it at its
+     resting height. A class beats `*`, so this wins even though both are
+     !important. */
+  .px-flake,
+  .px-flake-sway {
+    animation: none !important;
   }
 }

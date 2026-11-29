@@ -4,6 +4,10 @@ import { Silkscreen, Rubik } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
 import ThemeSync from "@/components/ThemeSync";
+import Snow from "@/components/Snow";
+import { SEASON_BG, THEME_BG } from "@/src/adapters/browser/theme";
+import { SEASON_PREVIEW_KEY } from "@/src/adapters/browser/season";
+import { todaysSeason } from "@/src/composition/season";
 
 // Next.js loads these fonts at build time and serves them from your own domain —
 // no Google tracking, no layout shift, faster than a <link> tag in the HTML.
@@ -59,15 +63,32 @@ export const metadata: Metadata = {
 // Also paints the background colour immediately. Tiny and dependency-free.
 // t is "light" | "dark" | "system" (or absent = system). "system"/absent follow
 // the OS via prefers-color-scheme. Runs before paint so there's no flash.
-// The two hex colours must match THEME_BG in src/adapters/browser/theme.ts.
-const themeScript = `(function(){try{var t=localStorage.getItem('picxle-theme');var d=t==='dark'?true:t==='light'?false:window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.backgroundColor=d?'#0a0f3d':'#e8ebff';}catch(e){}})();`;
+//
+// Season (Snow day): the server may already have put data-season="christmas"
+// on <html> (see below). First, though, the ?season= preview: "christmas" or
+// "none" in the address is remembered for this tab (sessionStorage), and
+// "?season=auto" forgets it. The preview then wins over the server's answer.
+// It has its own try block so blocked storage can't stop the theme being set.
+//
+// The colours are copied in from theme.ts when the page is built, so this
+// script can never disagree with paintTheme()/paintSeason().
+const themeScript = `(function(){var r=document.documentElement;try{var k='${SEASON_PREVIEW_KEY}';var p=new URLSearchParams(location.search).get('season');if(p==='christmas'||p==='none')sessionStorage.setItem(k,p);else if(p==='auto')sessionStorage.removeItem(k);var o=sessionStorage.getItem(k);if(o==='christmas')r.dataset.season='christmas';else if(o==='none')delete r.dataset.season;}catch(e){}try{var t=localStorage.getItem('picxle-theme');var d=t==='dark'?true:t==='light'?false:window.matchMedia('(prefers-color-scheme: dark)').matches;var x=r.dataset.season==='christmas';r.dataset.theme=d?'dark':'light';r.style.backgroundColor=x?(d?'${SEASON_BG.christmas.dark}':'${SEASON_BG.christmas.light}'):(d?'${THEME_BG.dark}':'${THEME_BG.light}');}catch(e){}})();`;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+// Re-build the pages at most every 10 minutes, so the season on <html> follows
+// the date. Must be a plain number (Next reads it without running the code);
+// it matches SEASON_REVALIDATE in src/composition/season.ts.
+export const revalidate = 600;
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // "christmas" on a Snow day, otherwise null (attribute left off entirely).
+  const season = await todaysSeason();
   return (
-    <html lang="en" className={`${silkscreen.variable} ${rubik.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${silkscreen.variable} ${rubik.variable}`} data-season={season ?? undefined} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <ThemeSync />
+        {/* Hidden by CSS unless data-season is set. Sits behind every page. */}
+        <Snow />
         <Providers>{children}</Providers>
       </body>
     </html>

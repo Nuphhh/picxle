@@ -57,7 +57,9 @@ const CHANNELS = {
 // its single outlier is removed. The 12:15 edge is only ~8% and about two standard errors at
 // n=3, so this is "the best guess available", not a strong effect — but it costs nothing to
 // take it. Do not spend another experiment on posting time; the test said the slots are flat.
-const POST_TIME_DEFAULT = "12:15";       // account-timezone posting slot — see the note above
+// Since the slots are flat, the owner moved every post to 11:00 UK from 2026-11-29 onward.
+// Pass --time HH:MM to override for a one-off.
+const POST_TIME_DEFAULT = "11:00";       // account-timezone posting slot — see the note above
 const POST_TZ = "Europe/London";         // account timezone; 11:00 here = 10:00 UTC in summer (BST)
 const OFFSET_DAYS = 1;                    // one day behind: puzzle date D -> post D+1
 const YT_CATEGORY_ID = "20";             // YouTube category 20 = Gaming (required field)

@@ -78,7 +78,7 @@ describe("GET /api/puzzle/today and /yesterday", () => {
   it("sends the summary with the original snake_case field names", async () => {
     expect(await call(setup().h.today(get("/api/puzzle/today")))).toEqual({
       status: 200,
-      body: { id: TODAY.id, puzzle_date: "2026-11-25", category: "Flag", license: "PD" },
+      body: { id: TODAY.id, puzzle_date: "2026-11-25", category: "Flag", license: "PD", theme: null },
     });
   });
 

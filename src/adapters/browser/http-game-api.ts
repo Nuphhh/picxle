@@ -21,6 +21,7 @@ const toSummary = (j: PuzzleSummaryJson): PuzzleSummary => ({
   date: j.puzzle_date,
   category: j.category,
   license: j.license,
+  theme: j.theme ?? null,
 });
 
 /**

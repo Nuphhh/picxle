@@ -20,6 +20,7 @@ export interface PuzzleRecord {
   date: IsoDay;
   category: string;
   license: string | null;
+  theme: string | null;
   attribution: string | null;
   imageSrc: string | null;
   answer: string;
@@ -35,7 +36,7 @@ export function memoryPuzzleRepository(puzzles: PuzzleRecord[]): PuzzleRepositor
   return {
     async summaryByDate(day) {
       const p = byDate(day);
-      return p && { id: p.id, date: p.date, category: p.category, license: p.license };
+      return p && { id: p.id, date: p.date, category: p.category, license: p.license, theme: p.theme };
     },
     async idByDate(day) {
       return byDate(day)?.id ?? null;

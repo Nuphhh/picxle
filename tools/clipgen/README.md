@@ -27,12 +27,15 @@ matching `.txt` caption. Every render is checked before it's accepted (see below
 | `--reveal` | full version: pause + reveal + end card (~16s). Default is no reveal |
 | `--variant native` | **no baked text at all** — just the image reveal. Add text/sound in TikTok. For A/B tests |
 | `--music <file>` | bake a track from `music/` (looped, trimmed, faded, **loudnorm'd to −14 LUFS**). Default silent |
-| `--music-credit "..."` | caption attribution — **required for CC-BY tracks** (most "free" music) |
+| `--music auto` | **use this for batches** — rotates through `TRACKS` in `config.js` by puzzle date (7 tracks, so no repeats for a week) and fills in the credit itself |
+| `--music-credit "..."` | caption attribution — **required for CC-BY tracks** (most "free" music). Automatic for any track listed in `TRACKS` |
+| `--no-end-card` | drop the 2s light "Play today's puzzle · picxle.vercel.app" card that now closes every daily clip |
 | `--music-start <sec>` | skip into a track with a quiet intro |
 | `--silent` | force no audio even if `--music` is given |
 | `--suffix <tag>` | append `-<tag>` to the filename so two cuts of one puzzle coexist — e.g. a silent TikTok cut and a `--suffix music` cut for YT/IG/FB — instead of overwriting |
 | `--gif` | also emit a square looping GIF (full reveal — the loop is the second look) |
 | `--fast` | skip the browser and pixelate with sharp (see below) |
+| `--theme christmas\|none` | force the look. Normally automatic: a puzzle tagged `theme = 'christmas'` gets the light **Snow day** palette (candy-cane card shadow, red tag and hearts, scattered snow); everything else gets Cabinet. Until `sql/2026-11-28-puzzle-theme.sql` is run there's no theme column, so every December puzzle gets Snow day. The render prints which look it used (`look …`). Palette: `SNOW_DAY` in `config.js`. |
 
 ## Posting to Buffer (YouTube + Instagram + Facebook)
 

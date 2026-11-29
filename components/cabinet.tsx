@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ThemeMode } from "@/src/adapters/browser/theme";
 import { drawPixelated, prepareMaster } from "@/src/adapters/browser/pixelate";
 import { HeartShards } from "@/components/motion";
+import { seasonFor, twelveDaysOfChristmas } from "@/src/domain/season";
 
 // ── Pixel art from text ─────────────────────────────────────────────────────
 // Each string is one row of the picture; "#" is a filled pixel, anything else
@@ -148,6 +149,42 @@ export function PixelSwitch({ on, onClick, label }: { on: boolean; onClick: () =
  *  itself (light → dark → system) is unchanged; see src/adapters/browser/theme.ts. */
 export function ThemeIcon({ mode, size = 20 }: { mode: ThemeMode; size?: number }) {
   return <PixelArt rows={mode === "light" ? MOON : mode === "dark" ? SUN : HALF} size={size} />;
+}
+
+// ── 12 Days of Christmas countdown ──────────────────────────────────────────
+// A 7×7 pixel star.
+const ICON_STAR = [
+  "...#...",
+  "...#...",
+  "#######",
+  ".#####.",
+  "..###..",
+  ".##.##.",
+  "##...##",
+];
+
+/** "Day 7 of 12" with a pixel star, for 14-25 December. Shows only when the
+ *  puzzle is tagged christmas AND the date falls in the countdown, so it can
+ *  never appear on a normal day, even with the ?season= preview on.
+ *  Same chip shape as the difficulty tag next to it in the game. */
+export function TwelveDaysChip({ summary, style }: {
+  summary: { theme: string | null; date: string } | null | undefined;
+  style?: CSSProperties;
+}) {
+  const day = seasonFor(summary) === "christmas" && summary ? twelveDaysOfChristmas(summary.date) : null;
+  if (!day) return null;
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 6,
+      background: "var(--tag-bg)", color: "var(--tag-fg)",
+      fontFamily: "var(--font-display), monospace", fontSize: 12, lineHeight: 1,
+      padding: "7px 8px", letterSpacing: "0.5px", whiteSpace: "nowrap",
+      ...style,
+    }}>
+      <PixelArt rows={ICON_STAR} size={11} />
+      Day {day} of 12
+    </span>
+  );
 }
 
 // ── Hearts ──────────────────────────────────────────────────────────────────

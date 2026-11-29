@@ -31,10 +31,19 @@ export function resolveDark(mode: ThemeMode): boolean {
   return systemPrefersDark();
 }
 
-// The page background (--ink) for each theme. The pre-paint script in
-// app/layout.tsx paints the same two colours inline on <html> before the CSS
-// loads; keep the three in step if the palette changes.
+// The page background (--ink) for each theme, and for each theme during a
+// season (Snow day at Christmas). The pre-paint script in app/layout.tsx is
+// BUILT from these values, so it paints exactly these colours on <html> before
+// the CSS loads. globals.css has the same colours as --ink: keep the two in
+// step if the palette changes.
 export const THEME_BG = { light: "#e8ebff", dark: "#0a0f3d" } as const;
+export const SEASON_BG = { christmas: { light: "#f2f6fb", dark: "#0d1b2e" } } as const;
+
+/** The page background for light/dark, during a season if one is on. */
+export function backgroundFor(dark: boolean, season?: string | null): string {
+  const bg = season === "christmas" ? SEASON_BG.christmas : THEME_BG;
+  return dark ? bg.dark : bg.light;
+}
 
 /** Point <html> at light or dark. Sets data-theme (which drives every CSS
  *  token) AND the inline background the pre-paint script left on <html>.
@@ -44,7 +53,8 @@ export function paintTheme(dark: boolean): void {
   try {
     const root = document.documentElement;
     root.dataset.theme = dark ? "dark" : "light";
-    root.style.backgroundColor = dark ? THEME_BG.dark : THEME_BG.light;
+    // Snow day may be on (data-season): keep its background, not Cabinet's.
+    root.style.backgroundColor = backgroundFor(dark, root.dataset.season);
   } catch {}
 }
 

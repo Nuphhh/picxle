@@ -50,6 +50,7 @@ const toJson = (p: PuzzleSummary): PuzzleSummaryJson => ({
   puzzle_date: p.date,
   category: p.category,
   license: p.license,
+  theme: p.theme,
 });
 
 // A body that isn't valid JSON is treated like an empty one (→ 400), rather

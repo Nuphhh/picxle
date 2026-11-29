@@ -23,7 +23,7 @@ const failing = (status: number) => (async () => Response.json({ error: "boom" }
 describe("httpGameApi against the real handlers", () => {
   it("loads today's and yesterday's puzzles, renaming puzzle_date to date", async () => {
     const { api } = setup();
-    expect(await api.todayPuzzle()).toEqual({ id: TODAY.id, date: "2026-11-25", category: "Flag", license: "PD" });
+    expect(await api.todayPuzzle()).toEqual({ id: TODAY.id, date: "2026-11-25", category: "Flag", license: "PD", theme: null });
     expect((await api.yesterdayPuzzle())?.date).toBe("2026-11-24");
   });
 

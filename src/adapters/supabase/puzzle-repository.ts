@@ -10,6 +10,7 @@ interface PuzzleRow {
   puzzle_date: string;
   category: string;
   license: string | null;
+  theme: string | null;
   attribution: string | null;
   image_src: string | null;
   answer: string;
@@ -26,8 +27,18 @@ export function supabasePuzzleRepository(rest: RestFetch): PuzzleRepository {
 
   return {
     async summaryByDate(day) {
-      const r = await first(`puzzle_date=eq.${q(day)}`, ["id", "puzzle_date", "category", "license"]);
-      return r && { id: r.id, date: r.puzzle_date, category: r.category, license: r.license };
+      const filter = `puzzle_date=eq.${q(day)}`;
+      // Ask for `theme` too. If Supabase says no (the column is added by
+      // sql/2026-11-28-puzzle-theme.sql, which may not have been run yet), ask
+      // again without it. Without this fallback, rows() would read the error as
+      // "no puzzle today" and the whole game would vanish over one missing column.
+      const res = await rest(`puzzles?${filter}&select=id,puzzle_date,category,license,theme`);
+      if (res.ok) {
+        const r = (await rows<Pick<PuzzleRow, "id" | "puzzle_date" | "category" | "license" | "theme">>(res))[0];
+        return r ? { id: r.id, date: r.puzzle_date, category: r.category, license: r.license, theme: r.theme ?? null } : null;
+      }
+      const r = await first(filter, ["id", "puzzle_date", "category", "license"]);
+      return r && { id: r.id, date: r.puzzle_date, category: r.category, license: r.license, theme: null };
     },
 
     async idByDate(day) {

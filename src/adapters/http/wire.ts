@@ -13,6 +13,9 @@ export interface PuzzleSummaryJson {
   puzzle_date: string;
   category: string;
   license: string | null;
+  // Added Dec 2026. Optional on the wire so the browser copes with an older
+  // server (or a cached response) that doesn't send it yet.
+  theme?: string | null;
 }
 
 export interface GuessRequestJson {
